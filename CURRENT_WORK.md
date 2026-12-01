@@ -1,5 +1,13 @@
 # Current Work - BroadcastBuddy
 
+## 2026-12-01 — Tail 2 field test
+
+Event and date await confirmation. The field test pairs one Tail 2 and an Xbox controller with a 1080p30 OBS show recording and a photo flip book made from the clean 4K60 feed.
+
+- On Oct 29 DART recalled 5.8× and 9.4× presets and recorded in OBS. The Oct 30 DART log registered the physical Xbox controller through XInput. Single-camera trigger zoom and Home are on BB main. The pad’s **Record shot** action saves a camera movement. OBS controls the show recording.
+- On Nov 4 a single RTSP reader over USB networking captured 6,209 frames in 103.5 seconds on DART. That take produced 206 native 4K photos. A separate replay produced 5,398 frames in both the 4K original and its 1080p60 browse copy. CompSync has the recorder on `fix/ptz-camera-commands` and the media app has the frame picker. [Station capture measurements](https://github.com/danman60/compportalelectronapp/blob/bd97c904c9eb0485b240522b721ffd0664bc198b/docs/plans/2026-11-04-station-capture.md#decisions-owner-words--measurements-2026-11-04-on-dart) · [Flip-book test](https://github.com/danman60/compportalelectronapp/blob/bd97c904c9eb0485b240522b721ffd0664bc198b/CURRENT_WORK.md#L421-L429)
+- The outstanding BB work is to associate a show recording with that capture and save the exact frame selected in the picker. The rehearsal needs a physical pad with OBS in front, a playable recording with show audio, and a matching 3840×2160 JPEG. Allow about 56 GB per recorded hour for the incoming 4K alone, plus space for the saved copies. Current DART installation and the combined run await rehearsal.
+
 ## Session 2026-10-29 — weekend prep (show Oct 31 / Nov 1)
 Asks: voice-to-preset tested beforehand; alerts when OBS/recording/OBSBOT stops; an OBS dock instead of app-switching.
 
