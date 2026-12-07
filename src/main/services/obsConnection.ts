@@ -516,6 +516,10 @@ export function isConnected(): boolean {
   return identified && ws?.readyState === WebSocket.OPEN
 }
 
+export function isConnectedTo(host: string, port: number): boolean {
+  return isConnected() && lastConnect?.host === host && lastConnect.port === port
+}
+
 export function disconnect(): void {
   // Deliberate disconnect: latch it + drop the remembered params so the close
   // handler does NOT auto-reconnect, and cancel any pending reconnect.

@@ -10,7 +10,8 @@
     "preview": "electron-vite preview",
     "postinstall": "electron-builder install-app-deps",
     "dist": "electron-vite build && electron-builder --win --dir",
-    "dist:installer": "electron-vite build && electron-builder --win"
+    "dist:installer": "electron-vite build && electron-builder --win",
+    "dist:obs-plugin": "obs-plugin\\build.cmd && electron-vite build && electron-builder --win --dir -c.win.requestedExecutionLevel=asInvoker -c.directories.output=release/obs-companion && powershell -NoProfile -ExecutionPolicy Bypass -File obs-plugin/package.ps1 -CompanionDirectory release/obs-companion/win-unpacked -OutputZip release/BroadcastBuddy-OBS.zip"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1019.0",

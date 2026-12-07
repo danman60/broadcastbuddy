@@ -15,7 +15,7 @@ export function registerStationMediaScheme(): void {
   }])
 }
 
-async function serveBrowseCopy(request: Request): Promise<Response> {
+export async function serveBrowseCopy(request: Request): Promise<Response> {
   const url = new URL(request.url)
   const file = url.hostname === 'browse' ? capture.getBrowseFile(url.pathname.slice(1)) : null
   if (!file) return new Response(null, { status: 404 })
@@ -53,26 +53,32 @@ export function registerStationCaptureIpc(): void {
     status: capture.getStationCaptureStatus(),
   }))
   ipcMain.handle(IPC.STATION_CONFIGURE, (_event, config: StationCaptureSettings) => capture.configureStationCapture(config))
-  ipcMain.handle(IPC.STATION_CHOOSE_FOLDER, async () => {
-    const result = await dialog.showOpenDialog({ properties: ['openDirectory', 'createDirectory'] })
-    return result.filePaths[0] ?? null
-  })
-  ipcMain.handle(IPC.STATION_OPEN_FOLDER, async () => {
-    const directory = capture.getStationCaptureStatus().directory
-    if (directory) {
-      const error = await shell.openPath(directory)
-      if (error) throw new Error(error)
-    }
-  })
+  ipcMain.handle(IPC.STATION_CHOOSE_FOLDER, chooseCaptureFolder)
+  ipcMain.handle(IPC.STATION_OPEN_FOLDER, openCaptureFolder)
   ipcMain.handle(IPC.STATION_RETRY, (_event, id: string) => capture.retryBook(id))
-  ipcMain.handle(IPC.STATION_SAVE_PHOTO, async (_event, id: string, frame: number) => {
-    if (!capture.getBrowseFile(id) || !Number.isSafeInteger(frame)) throw new Error('Select a frame from a finished flip book.')
-    const result = await dialog.showSaveDialog({
-      defaultPath: path.join(capture.getStationCaptureStatus().directory, `frame-${frame + 1}.jpg`),
-      filters: [{ name: 'JPEG image', extensions: ['jpg', 'jpeg'] }],
-    })
-    if (result.canceled || !result.filePath) return false
-    await capture.saveFrame(id, frame, result.filePath)
-    return true
+  ipcMain.handle(IPC.STATION_SAVE_PHOTO, (_event, id: string, frame: number) => saveCapturePhoto(id, frame))
+}
+
+export async function chooseCaptureFolder(): Promise<string | null> {
+  const result = await dialog.showOpenDialog({ properties: ['openDirectory', 'createDirectory'] })
+  return result.filePaths[0] ?? null
+}
+
+export async function openCaptureFolder(): Promise<void> {
+  const directory = capture.getStationCaptureStatus().directory
+  if (directory) {
+    const error = await shell.openPath(directory)
+    if (error) throw new Error(error)
+  }
+}
+
+export async function saveCapturePhoto(id: string, frame: number): Promise<boolean> {
+  if (!capture.getBrowseFile(id) || !Number.isSafeInteger(frame)) throw new Error('Select a frame from a finished flip book.')
+  const result = await dialog.showSaveDialog({
+    defaultPath: path.join(capture.getStationCaptureStatus().directory, `frame-${frame + 1}.jpg`),
+    filters: [{ name: 'JPEG image', extensions: ['jpg', 'jpeg'] }],
   })
+  if (result.canceled || !result.filePath) return false
+  await capture.saveFrame(id, frame, result.filePath)
+  return true
 }

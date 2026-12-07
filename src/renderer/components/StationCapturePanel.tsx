@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import type { StationCaptureClient } from '../../shared/obsPlugin'
 import { BROWSE_FPS, DEFAULT_STATION_CAPTURE, type FlipBook, type StationCaptureStatus } from '../../shared/stationCapture'
 
-const captureLabel = {
+export const photoCaptureLabel = {
   off: 'Photo capture off',
   waiting: 'Waiting for 4K camera writes…',
   armed: '4K photo capture ready',
@@ -11,7 +12,7 @@ const captureLabel = {
   interrupted: '4K photo writes interrupted',
 }
 
-function FlipBookPlayer({ book }: { book: FlipBook }) {
+function FlipBookPlayer({ book, client, browseUrl }: { book: FlipBook; client: StationCaptureClient; browseUrl: string }) {
   const video = useRef<HTMLVideoElement>(null)
   const seekTarget = useRef<number | null>(null)
   const [frame, setFrame] = useState(0)
@@ -58,7 +59,7 @@ function FlipBookPlayer({ book }: { book: FlipBook }) {
     setSaving(true)
     setNotice('')
     try {
-      if (await window.api.stationSavePhoto(book.id, frame)) setNotice('4K photo saved.')
+      if (await client.stationSavePhoto(book.id, frame)) setNotice('4K photo saved.')
     } catch (error) {
       setNotice((error as Error).message)
     } finally {
@@ -70,7 +71,7 @@ function FlipBookPlayer({ book }: { book: FlipBook }) {
     <div className="station-player">
       <video
         ref={video}
-        src={`bb-flipbook://browse/${book.id}`}
+        src={browseUrl}
         preload="auto"
         muted
         playsInline
@@ -107,7 +108,11 @@ function FlipBookPlayer({ book }: { book: FlipBook }) {
   )
 }
 
-export function StationCapturePanel() {
+export function StationCapturePanel({
+  client = window.api,
+  onCaptureStatus,
+  browseUrl = (id: string) => `bb-flipbook://browse/${id}`,
+}: { client?: StationCaptureClient; browseUrl?: (id: string) => string; onCaptureStatus?: (value: StationCaptureStatus['photoCapture']) => void } = {}) {
   const [config, setConfig] = useState(DEFAULT_STATION_CAPTURE)
   const [status, setStatus] = useState<StationCaptureStatus | null>(null)
   const [selection, setSelection] = useState('')
@@ -120,9 +125,10 @@ export function StationCapturePanel() {
     let mounted = true
     async function refresh(initial = false): Promise<void> {
       try {
-        const result = await window.api.stationStatus()
+        const result = await client.stationStatus()
         if (!mounted) return
         setStatus(result.status)
+        onCaptureStatus?.(result.status.photoCapture)
         if (initial && result.config) setConfig({ ...DEFAULT_STATION_CAPTURE, ...result.config })
       } catch (error) {
         if (mounted && initial) setNotice((error as Error).message)
@@ -131,7 +137,7 @@ export function StationCapturePanel() {
     void refresh(true)
     const timer = setInterval(() => void refresh(), 1500)
     return () => { mounted = false; clearInterval(timer) }
-  }, [])
+  }, [client, onCaptureStatus])
 
   async function act(action: () => Promise<unknown>, success = ''): Promise<void> {
     setBusy(true)
@@ -139,7 +145,7 @@ export function StationCapturePanel() {
     try {
       await action()
       setNotice(success)
-      setStatus((await window.api.stationStatus()).status)
+      setStatus((await client.stationStatus()).status)
     } catch (error) {
       setNotice((error as Error).message)
     } finally {
@@ -172,14 +178,14 @@ export function StationCapturePanel() {
             <input readOnly value={config.folder} />
           </label>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => void act(async () => {
-            const folder = await window.api.stationChooseFolder()
+            const folder = await client.stationChooseFolder()
             if (folder) setConfig((current) => ({ ...current, folder }))
           })}>Choose folder</button>
         </div>
         <button type="button" className="btn btn-primary btn-sm"
-          onClick={() => void act(() => window.api.stationConfigure(config), 'Capture settings saved.')}>Apply capture settings</button>
+          onClick={() => void act(() => client.stationConfigure(config), 'Capture settings saved.')}>Apply capture settings</button>
       </fieldset>
-      <p role="status">{status ? captureLabel[status.photoCapture] : 'Reading capture status…'}</p>
+      {onCaptureStatus ? <p>Photos saved from this dock go in Photos inside the capture folder.</p> : <p role="status">{status ? photoCaptureLabel[status.photoCapture] : 'Reading capture status…'}</p>}
       <p>Add an OBS Media Source for <code>udp://127.0.0.1:{config.udpPort}</code> with input format <code>mpegts</code>.
         Start and stop the show recording in OBS or BroadcastBuddy. The OBS dock shows when 4K is saving.
         Open the finished flip book here after the recording ends. Use OBS for show audio.
@@ -188,7 +194,7 @@ export function StationCapturePanel() {
       <div className="station-books">
         <h4>Flip books</h4>
         {status?.directory && <button type="button" className="btn btn-ghost btn-sm" disabled={busy}
-          onClick={() => void act(() => window.api.stationOpenFolder())}>Open capture folder</button>}
+          onClick={() => void act(() => client.stationOpenFolder())}>Open capture folder</button>}
       </div>
       {selected && status ? (
         <>
@@ -202,12 +208,12 @@ export function StationCapturePanel() {
               ))}
             </select>
           </label>
-          {selected.state === 'ready' && <FlipBookPlayer key={selected.id} book={selected} />}
+          {selected.state === 'ready' && <FlipBookPlayer key={selected.id} book={selected} client={client} browseUrl={browseUrl(selected.id)} />}
           {selected.state === 'processing' && <p role="status">Preparing the 60 fps browse copy…</p>}
           {selected.state === 'failed' && <div>
             <p role="status">{selected.error}</p>
             {selected.retryable !== false && <button type="button" className="btn btn-ghost btn-sm" disabled={busy}
-              onClick={() => void act(() => window.api.stationRetry(selected.id))}>Retry flip book</button>}
+              onClick={() => void act(() => client.stationRetry(selected.id))}>Retry flip book</button>}
           </div>}
         </>
       ) : <p>Finished OBS recordings will appear here.</p>}

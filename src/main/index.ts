@@ -24,10 +24,15 @@ import { registerIpcHandlers, pushState } from './ipc'
 import { createLogger } from './logger'
 import { IPC } from '../shared/types'
 import * as autoDirector from './services/autoDirector'
-import { initStationCapture, stopStationCapture, onObsRecordState, reconcileObsRecording, markRecordingInterrupted, setOnPhotoCaptureChanged } from './services/stationCapture'
+import { initStationCapture, stopStationCapture, getStationCaptureStatus, onObsRecordState, reconcileObsRecording, markRecordingInterrupted, setOnPhotoCaptureChanged } from './services/stationCapture'
 import { registerStationCaptureIpc, registerStationMediaScheme } from './stationCaptureIpc'
 
+import { obsPluginSession, startObsPluginDock, stopObsPluginDock } from './obsPluginDock'
+
 const logger = createLogger('main')
+let pluginSession = obsPluginSession(process.argv)
+const pluginOwnsLifecycle = Boolean(pluginSession)
+let parentWatch: ReturnType<typeof setInterval> | null = null
 registerStationMediaScheme()
 
 // Xbox loop must keep running with OBS in front. backgroundThrottling:false alone didn't hold:
@@ -39,6 +44,7 @@ app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion,IntensiveWakeUpThrottling')
 
 let mainWindow: BrowserWindow | null = null
+let quitting = false
 
 /**
  * Broadcast a renderer-facing push to EVERY live BrowserWindow. Mirrors
@@ -59,6 +65,7 @@ function createWindow(): void {
     minWidth: 900,
     minHeight: 600,
     title: 'BroadcastBuddy',
+    show: !pluginSession,
     backgroundColor: '#1e1e2e',
     autoHideMenuBar: true,
     webPreferences: {
@@ -69,6 +76,13 @@ function createWindow(): void {
       // Keep timers at full rate while OBS is in front: the Xbox loop must not drop to 1 Hz.
       backgroundThrottling: false,
     },
+  })
+
+  mainWindow.on('close', (event) => {
+    if (pluginSession && !quitting) {
+      event.preventDefault()
+      mainWindow?.hide()
+    }
   })
 
   // Gamepad loop stalls are logged by the renderer as "[pad] ..." — keep them in main.log.
@@ -106,16 +120,54 @@ if (app.isPackaged && !app.requestSingleInstanceLock()) {
   logger.warn('Another BroadcastBuddy instance is already running — quitting this one')
   app.quit()
 } else if (app.isPackaged) {
-  app.on('second-instance', () => {
-    // Bring back the MAIN window: it can be hidden (panel mode) or closed while
-    // floating panels keep the app alive — focusing getAllWindows()[0] left the
-    // operator with an invisible app that refused every relaunch (DART 2026-10-30).
-    if (!mainWindow || mainWindow.isDestroyed()) createWindow()
-    const win = mainWindow!
-    if (win.isMinimized()) win.restore()
-    win.show()
-    win.focus()
+  app.on('second-instance', (_event, args) => {
+    const next = obsPluginSession(args)
+    if (next) {
+      if (pluginSession && pluginSession.parent !== next.parent && pluginParentAlive(pluginSession.parent)) return
+      pluginSession = next
+      void app.whenReady().then(() => {
+        if (pluginSession !== next) return
+        startObsPluginDock(next, showMainWindow)
+        if (!obsConnection.isConnectedTo('127.0.0.1', next.obsPort)) {
+          markRecordingInterrupted()
+          obsConnection.disconnect()
+          connectConfiguredObs()
+        }
+      })
+      return
+    }
+    showMainWindow()
   })
+}
+
+function showMainWindow(): void {
+  if (!mainWindow || mainWindow.isDestroyed()) createWindow()
+  const win = mainWindow!
+  if (win.isMinimized()) win.restore()
+  win.show()
+  win.focus()
+}
+
+function pluginParentAlive(pid: number): boolean {
+  try { process.kill(pid, 0); return true } catch (error) {
+    return (error as NodeJS.ErrnoException).code !== 'ESRCH'
+  }
+}
+
+function connectConfiguredObs(): void {
+  const active = pluginSession
+  const configured = settings.get('obsConnection')
+  const target = active
+    ? { host: '127.0.0.1', port: active.obsPort, password: active.password ?? (configured?.port === active.obsPort ? configured.password : '') }
+    : configured
+  if (!target?.host || !target.port) return
+  obsConnection.connect(target.host, target.port, target.password)
+    .then(() => logger.info(`OBS auto-connected: ${target.host}:${target.port}`))
+    .catch((error) => {
+      if (active !== pluginSession) return
+      logger.warn(`OBS auto-connect failed (retrying every 3s): ${(error as Error).message}`)
+      obsConnection.retryUntilConnected(target.host, target.port, target.password)
+    })
 }
 
 app.whenReady().then(() => {
@@ -142,14 +194,25 @@ app.whenReady().then(() => {
   // 3. Register IPC handlers
   registerIpcHandlers()
   registerStationCaptureIpc()
-  obsConnection.setOnRecordStateChanged(onObsRecordState)
-  obsConnection.onConnected(() => { void reconcileObsRecording() })
+  const validCaptureOwner = (): boolean =>
+    !pluginSession || obsConnection.isConnectedTo('127.0.0.1', pluginSession.obsPort)
+  obsConnection.setOnRecordStateChanged((state) => { if (validCaptureOwner()) onObsRecordState(state) })
+  obsConnection.onConnected(() => { if (validCaptureOwner()) void reconcileObsRecording() })
   obsConnection.onDisconnected(markRecordingInterrupted)
   setOnPhotoCaptureChanged(wsHub.broadcastState)
   initStationCapture()
 
   // 4. Create window
   createWindow()
+  if (pluginSession) startObsPluginDock(pluginSession, showMainWindow)
+  if (pluginOwnsLifecycle) {
+    parentWatch = setInterval(() => {
+      if (pluginSession && pluginParentAlive(pluginSession.parent)) return
+      const capture = getStationCaptureStatus()
+      if (!capture.recording && !capture.books.some((book) => book.state === 'processing')) app.quit()
+    }, 2_000)
+    parentWatch.unref()
+  }
 
   // 5. Start HTTP server (overlay page)
   overlay.startServer(serverConfig.httpPort, serverConfig.wsPort)
@@ -201,15 +264,7 @@ app.whenReady().then(() => {
   // 11b. Auto-connect to OBS from saved settings (fire-and-forget, fail-soft).
   //      Removes the manual Connect click every show; a failure (OBS not running)
   //      is logged and ignored, exactly like the existing OBS-down fail-soft path.
-  const obsCfg = settings.get('obsConnection')
-  if (obsCfg?.host) {
-    obsConnection.connect(obsCfg.host, obsCfg.port, obsCfg.password)
-      .then(() => logger.info(`OBS auto-connected: ${obsCfg.host}:${obsCfg.port}`))
-      .catch((err) => {
-        logger.warn(`OBS auto-connect failed (retrying every 3s): ${err instanceof Error ? err.message : err}`)
-        obsConnection.retryUntilConnected(obsCfg.host, obsCfg.port, obsCfg.password)
-      })
-  }
+  connectConfiguredObs()
 
   // 12. Operator event log → renderer live fanout.
   events.setOnEvent((record) => {
@@ -294,7 +349,7 @@ app.whenReady().then(() => {
   padHelper.startPadHelper(() => {
     // Minimized counts as present: isVisible() is false when minimized, which sent the pad to another
     // window and left the camera dead until BB was restored (DART 2026-10-31 14:55).
-    if (mainWindow && !mainWindow.isDestroyed() && (mainWindow.isVisible() || mainWindow.isMinimized())) return [mainWindow]
+    if (mainWindow && !mainWindow.isDestroyed() && (pluginSession || mainWindow.isVisible() || mainWindow.isMinimized())) return [mainWindow]
     return BrowserWindow.getAllWindows().filter((w) => w !== mainWindow).slice(0, 1)
   })
 
@@ -308,6 +363,7 @@ app.on('window-all-closed', () => {
 })
 
 app.on('before-quit', () => {
+  quitting = true
   logger.info('Shutting down...')
   events.recordEvent('system', 'BroadcastBuddy shutting down')
   crashRecovery.stopSnapshots()
@@ -325,6 +381,8 @@ app.on('before-quit', () => {
   wifiDisplay.cleanup()
   stopTabletLogServer()
   stopStationCapture()
+  stopObsPluginDock()
+  if (parentWatch) clearInterval(parentWatch)
   chatBridge.disconnect()
   ccRelay.disconnect()
   wsHub.stop()

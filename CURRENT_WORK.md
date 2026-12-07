@@ -1,5 +1,9 @@
 # Current Work - BroadcastBuddy
 
+## 2026-12-07 — Native OBS plugin
+
+Built the Windows OBS add-on and tested camera-source setup, live 4K status and flip-book creation on DART in portable OBS 32.2.1. One companion runs behind the dock. Live Tail 2 and gamepad movement await rehearsal. [Acceptance notes](docs/plans/2026-12-07-obs-plugin.md).
+
 ## 2026-12-07 — Tail 2 capture and photo flip book
 
 Ported the CompSync 4K60 capture and 1080p30 OBS feed. Local OBS recordings produced flip books, the dock showed live 4K writes, and the Electron photo export matched direct 4K extraction. Windows Tail 2 and show audio await rehearsal. See [implementation plan](docs/plans/2026-12-07-tail-2-capture.md).

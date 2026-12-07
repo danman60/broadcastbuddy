@@ -42,7 +42,8 @@ export default defineConfig({
       rollupOptions: {
         input: {
           index: resolve(__dirname, 'src/renderer/index.html'),
-          panel: resolve(__dirname, 'src/renderer/panel.html')
+          panel: resolve(__dirname, 'src/renderer/panel.html'),
+          obsPlugin: resolve(__dirname, 'src/renderer/obs-plugin.html')
         }
       }
     }
