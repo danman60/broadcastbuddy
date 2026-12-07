@@ -2,7 +2,7 @@
 
 ## 2026-12-07 — Native OBS plugin
 
-Built the Windows OBS add-on and tested camera-source setup, live 4K status and flip-book creation on DART in portable OBS 32.2.1. One companion runs behind the dock. Live Tail 2 and gamepad movement await rehearsal. [Acceptance notes](docs/plans/2026-12-07-obs-plugin.md).
+Installed the Windows add-on in DART’s regular OBS 32.2.1. The installed build displayed live 4K status, made a 608-frame flip book from saved Tail 2 footage, and exported a matching 3840×2160 JPEG. OBS returned to Full / Elvis26. Live Tail 2 and gamepad movement await rehearsal. [Acceptance notes](docs/plans/2026-12-07-obs-plugin.md).
 
 ## 2026-12-07 — Tail 2 capture and photo flip book
 

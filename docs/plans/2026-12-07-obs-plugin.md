@@ -27,3 +27,9 @@ The dock uses OBS Browser. The companion handles camera control, disk I/O and en
 | 16 screenshots | Reviewed the native dock capture and sent the live 4K status screenshot through shot-approve. |
 | 17 outstanding | Live Tail 2 and physical gamepad movement require rehearsal. |
 | 18 teaching | Operator setup ships in the ZIP README. |
+
+## DART regular installation
+
+- Installed to `C:\ProgramData\obs-studio\plugins\broadcastbuddy` from the verified ZIP and matched the installed DLL, companion executable, ASAR and FFmpeg hashes against the extracted package.
+- The installed OBS 32.2.1 and its bundled companion loaded on DART with authenticated OBS WebSocket. In a temporary test profile with the show profile's 44.1 kHz sample rate, OBS recorded a replay of a real Tail 2 clip. The dock showed live 4K saving, produced a 608-frame flip book and exported displayed frame 2 as a 3840×2160 JPEG with the same SHA-256 as direct extraction.
+- Reopened regular OBS with the Full profile and Elvis26 collection. OBS WebSocket confirmed the selected profile and collection and both outputs idle. The Tail 2 USB RTSP address did not answer and XInput reported the Xbox controller disconnected. Physical tests are still pending.
