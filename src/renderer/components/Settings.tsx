@@ -6,6 +6,7 @@ import { DEFAULT_WIFI_DISPLAY, DEFAULT_HOTKEYS } from '../../shared/types'
 import { StreamDeckPluginSection } from './StreamDeckPluginSection'
 import { VoicePanel } from './VoicePanel'
 import { ShotRecorderPanel } from './ShotRecorderPanel'
+import { StationCapturePanel } from './StationCapturePanel'
 import '../styles/settings.css'
 import { XBOX_BUTTONS } from '../lib/gamepad'
 
@@ -15,7 +16,7 @@ import { XBOX_BUTTONS } from '../lib/gamepad'
 // it under a tab (falls back to General if unmatched).
 const SETTINGS_TABS: { id: string; label: string; sections: string[] }[] = [
   { id: 'general', label: 'General', sections: ['App Updates', 'Server', 'Global Hotkeys', 'Settings Backups'] },
-  { id: 'obs', label: 'OBS', sections: ['OBS Connection'] },
+  { id: 'obs', label: 'OBS', sections: ['OBS Connection', 'Tail 2 capture & flip books'] },
   { id: 'camera', label: 'Camera', sections: ['OBSBOT Camera', 'Xbox Controller', 'Auto Director', 'Voice Control', 'Shot Recorder'] },
   { id: 'media', label: 'Import & Media', sections: ['AI / Document Import', 'R2 / Storage'] },
   { id: 'network', label: 'Network', sections: ['Tablet Display', 'Operator Chat'] },
@@ -549,6 +550,8 @@ export function Settings() {
             Notes will include recording timecodes when connected.
           </p>
         </div>
+
+        {activeTab === 'obs' && <StationCapturePanel />}
 
         <div className="settings-group">
           <div className="settings-group-title">OBSBOT Camera (optional)</div>

@@ -31,8 +31,8 @@ export function buildDockHTML(wsPort: number): string {
   .chips { display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; }
   .chip { padding:3px 7px; border-radius:10px; background:var(--panel); border:1px solid var(--line);
           font-size:11px; white-space:nowrap; }
-  .chip.ok { border-color:var(--ok); color:var(--ok); } .chip.bad { border-color:var(--bad); color:var(--bad); }
-  .chip.rec { background:var(--bad); color:#fff; border-color:var(--bad); }
+  .chip.ok { border-color:var(--ok); color:var(--ok); } .chip.bad { border-color:#ff6262; color:#ff6262; }
+  .chip.rec { background:#b91c1c; color:#fff; border-color:#ff6262; }
   #ptt { width:100%; padding:14px 4px; font-weight:700; }
   #ptt.held { background:var(--ok); border-color:var(--ok); color:#000; }
   .heard { margin-top:5px; color:var(--dim); font-size:12px; min-height:16px; overflow-wrap:anywhere; }
@@ -161,6 +161,13 @@ export function buildDockHTML(wsPort: number): string {
       c.push(chip('OBS', h.obs ? 'ok' : 'bad'));
       c.push(h.recording ? chip('● REC ' + esc(h.recTimecode || ''), 'rec') : chip('not recording'));
       if (h.streaming) c.push(chip('LIVE', 'ok'));
+      var photo = state && state.photoCapture;
+      if (photo === 'saving') c.push(chip('4K PHOTOS SAVING', 'ok'));
+      if (photo === 'armed') c.push(chip('4K PHOTOS READY', 'ok'));
+      if (photo === 'processing') c.push(chip('BUILDING FLIP BOOK'));
+      if (photo === 'waiting') c.push(chip('4K PHOTOS WAITING'));
+      if (photo === 'interrupted') c.push(chip('4K PHOTOS INTERRUPTED', 'bad'));
+      if (photo === 'low-storage') c.push(chip('4K PHOTOS PAUSED · LOW DISK', 'bad'));
       [1, 2].forEach(function (n) {
         var v = h.cams ? h.cams[n] : null;
         if (v !== null && v !== undefined) c.push(chip('CAM' + n, v ? 'ok' : 'bad'));

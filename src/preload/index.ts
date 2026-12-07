@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { IPC } from '../shared/types'
+import type { StationCaptureSettings } from '../shared/stationCapture'
 import type { Trigger, OverlayStyling, LoopMode, StreamConfig, StartingSoonState, BroadcastPackage, CCChecklistItem, MonitorInfo, WifiDisplayState, DirectModeStatus, WifiDirectP2PStatus, BleAdvertiseStatus, SlowZoomStatus, ClockState, FeatureCardState } from '../shared/types'
 
 contextBridge.exposeInMainWorld('api', {
@@ -83,6 +84,13 @@ contextBridge.exposeInMainWorld('api', {
   obsGetTimecode: () => ipcRenderer.invoke(IPC.OBS_GET_TIMECODE),
   obsPushStreamKey: (rtmpUrl: string, streamKey: string) =>
     ipcRenderer.invoke(IPC.OBS_PUSH_STREAM_KEY, rtmpUrl, streamKey),
+
+  stationStatus: () => ipcRenderer.invoke(IPC.STATION_STATUS),
+  stationConfigure: (config: StationCaptureSettings) => ipcRenderer.invoke(IPC.STATION_CONFIGURE, config),
+  stationChooseFolder: () => ipcRenderer.invoke(IPC.STATION_CHOOSE_FOLDER),
+  stationOpenFolder: () => ipcRenderer.invoke(IPC.STATION_OPEN_FOLDER),
+  stationRetry: (id: string) => ipcRenderer.invoke(IPC.STATION_RETRY, id),
+  stationSavePhoto: (id: string, frame: number) => ipcRenderer.invoke(IPC.STATION_SAVE_PHOTO, id, frame),
 
   // ── OBS Recording control ─────────────────────────────────────
   obsStartRecord: () => ipcRenderer.invoke(IPC.OBS_START_RECORD),

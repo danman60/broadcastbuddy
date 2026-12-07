@@ -1,5 +1,9 @@
 # Current Work - BroadcastBuddy
 
+## 2026-12-07 — Tail 2 capture and photo flip book
+
+Ported the CompSync 4K60 capture and 1080p30 OBS feed. Local OBS recordings produced flip books, the dock showed live 4K writes, and the Electron photo export matched direct 4K extraction. Windows Tail 2 and show audio await rehearsal. See [implementation plan](docs/plans/2026-12-07-tail-2-capture.md).
+
 ## 2026-12-01 — Tail 2 field test
 
 Event and date await confirmation. The field test pairs one Tail 2 and an Xbox controller with a 1080p30 OBS show recording and a photo flip book made from the clean 4K60 feed.

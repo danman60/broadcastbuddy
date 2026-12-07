@@ -24,8 +24,11 @@ import { registerIpcHandlers, pushState } from './ipc'
 import { createLogger } from './logger'
 import { IPC } from '../shared/types'
 import * as autoDirector from './services/autoDirector'
+import { initStationCapture, stopStationCapture, onObsRecordState, reconcileObsRecording, markRecordingInterrupted, setOnPhotoCaptureChanged } from './services/stationCapture'
+import { registerStationCaptureIpc, registerStationMediaScheme } from './stationCaptureIpc'
 
 const logger = createLogger('main')
+registerStationMediaScheme()
 
 // Xbox loop must keep running with OBS in front. backgroundThrottling:false alone didn't hold:
 // the controller died after a few minutes behind OBS (DART 2026-10-30) — Chromium's occlusion
@@ -138,6 +141,12 @@ app.whenReady().then(() => {
 
   // 3. Register IPC handlers
   registerIpcHandlers()
+  registerStationCaptureIpc()
+  obsConnection.setOnRecordStateChanged(onObsRecordState)
+  obsConnection.onConnected(() => { void reconcileObsRecording() })
+  obsConnection.onDisconnected(markRecordingInterrupted)
+  setOnPhotoCaptureChanged(wsHub.broadcastState)
+  initStationCapture()
 
   // 4. Create window
   createWindow()
@@ -315,6 +324,7 @@ app.on('before-quit', () => {
   crashRecovery.discardSnapshot()
   wifiDisplay.cleanup()
   stopTabletLogServer()
+  stopStationCapture()
   chatBridge.disconnect()
   ccRelay.disconnect()
   wsHub.stop()

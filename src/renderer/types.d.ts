@@ -1,6 +1,14 @@
 import type { Trigger, OverlayStyling, OverlayState, AppSettings, Session, LoopMode, SlowZoomStatus, ChatState, CcRelayState, RecordState, EventLogRecord, EventLogKind, RecoveryStatus, StartupReport, BackupInfo, ClockState, FeatureCardState, StartingSoonState, DayChecklistKind, DayChecklistItemState, DayChecklistView, StreamConfig, Note, MonitorInfo, WifiDisplayState, DirectModeStatus, WifiDirectP2PStatus, BleAdvertiseStatus, BroadcastPackage, CCEvent, CCChecklistItem, ExtractionResult, GalleryConfig, PhotoMatch, RoutineBoundary, StreamState, SystemStats, StreamDeckStatus, UserStylePreset, VoiceStatus, RecordedMove, ShotRecorderState } from '../shared/types'
 
+import type { StationCaptureSettings, StationCaptureStatus } from '../shared/stationCapture'
+
 interface ElectronAPI {
+  stationStatus: () => Promise<{ config?: StationCaptureSettings; status: StationCaptureStatus }>
+  stationConfigure: (config: StationCaptureSettings) => Promise<void>
+  stationChooseFolder: () => Promise<string | null>
+  stationOpenFolder: () => Promise<void>
+  stationRetry: (id: string) => Promise<void>
+  stationSavePhoto: (id: string, frame: number) => Promise<boolean>
   // Overlay
   overlayFireLT: () => Promise<void>
   overlayHideLT: () => Promise<void>

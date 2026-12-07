@@ -208,3 +208,35 @@
   border-radius: var(--radius);
 }
 .ad-empty b { color: var(--text-primary); }
+
+.station-capture fieldset {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.station-capture fieldset > button { justify-self: start; }
+.station-capture p,
+.station-capture label { color: var(--text-primary); font-size: 12px; line-height: 1.5; }
+.station-capture .checkbox-row { display: flex; align-items: center; gap: 8px; }
+.station-capture h4 { margin: 0; }
+
+.station-folder,
+.station-books,
+.station-player-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.station-folder .settings-field { flex: 1 1 200px; min-width: 0; }
+.station-folder button { align-self: end; }
+.station-books { justify-content: space-between; margin: 16px 0 8px; }
+.station-player { display: grid; gap: 8px; margin-top: 10px; }
+.station-player video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #000; }
+.station-player input { width: 100%; accent-color: var(--accent); }
+.station-player output { font-variant-numeric: tabular-nums; }
+.station-save-photo { margin-left: auto; }

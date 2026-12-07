@@ -412,6 +412,7 @@ export interface AutoDirectorConfig {
 }
 
 export interface AppSettings {
+  stationCapture?: import('./stationCapture').StationCaptureSettings
   server: {
     httpPort: number
     wsPort: number
@@ -966,6 +967,12 @@ export interface BackupInfo {
 // ── IPC Channels ─────────────────────────────────────────────────
 
 export const IPC = {
+  STATION_STATUS: 'station:status',
+  STATION_CONFIGURE: 'station:configure',
+  STATION_CHOOSE_FOLDER: 'station:choose-folder',
+  STATION_OPEN_FOLDER: 'station:open-folder',
+  STATION_RETRY: 'station:retry',
+  STATION_SAVE_PHOTO: 'station:save-photo',
   // Overlay control
   OVERLAY_FIRE_LT: 'overlay:fire-lt',
   OVERLAY_HIDE_LT: 'overlay:hide-lt',
@@ -1308,6 +1315,7 @@ export interface WsIdentifyMessage {
 }
 
 export interface WsStateMessage {
+  photoCapture?: import('./stationCapture').PhotoCaptureIndicator
   type: 'state'
   overlay: OverlayState
   playlist?: {

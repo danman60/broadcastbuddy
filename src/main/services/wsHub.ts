@@ -36,6 +36,7 @@ import { WsStateMessage, AnimationType } from '../../shared/types'
 import { createLogger } from '../logger'
 import { recordEvent } from './events'
 import * as autoDirector from './autoDirector'
+import { getPhotoCaptureIndicator } from './stationCapture'
 
 const logger = createLogger('wsHub')
 
@@ -75,6 +76,7 @@ function buildStateMessage(): WsStateMessage {
       recalling: activity.recalling,
     },
     health: getHealth(),
+    photoCapture: getPhotoCaptureIndicator(),
     voice: getVoiceStatus(),
     autoDirector: autoDirector.getState(),
   }

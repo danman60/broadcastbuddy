@@ -51,6 +51,7 @@ export interface RecordState {
   active: boolean
   paused: boolean
   timecode: string
+  outputPath?: string
 }
 
 // One audio input's post-fader peak per channel, already converted to a 0..1
@@ -314,6 +315,7 @@ function handleEvent(eventType: string | undefined, eventData: Record<string, un
         active,
         paused: false,
         timecode: '',
+        outputPath: typeof eventData?.outputPath === 'string' ? eventData.outputPath : undefined,
       }
       logger.info(`RecordStateChanged: ${outputState} active=${active}`)
       recordEvent('obs', active ? 'Recording started' : 'Recording stopped')
