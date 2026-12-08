@@ -20,6 +20,7 @@ const uuidPattern = /^[0-9a-f-]{36}$/
 const manifest = 'flip-book.json'
 const minimumFreeBytes = 10 * 1024 ** 3
 const activeManifest = 'recording-in-progress.json'
+const cudaFeedError = /CUDA_ERROR|hwaccel initiali[sz]ation|no device available for decoder|device does not support decoding|failed setup for format cuda|cannot load (?:nvcuda|libcuda|nvcuvid)|no decoder surfaces left|scale_cuda|impossible to convert between the formats|unrecognized hwaccel/i
 
 interface CaptureJob extends FlipBook {
   stoppedAt: number
@@ -48,6 +49,7 @@ let queue: Promise<void> = Promise.resolve()
 const jobs = new Map<string, CaptureJob>()
 let queued = 0
 let recordingRevision = 0
+let captureDecode: 'cuda' | 'software' = 'cuda'
 
 const captureRoot = (): string => path.join(config.folder, 'BroadcastBuddy Capture')
 const jobPath = (id: string): string => path.join(captureRoot(), 'Flip Books', id)
@@ -121,8 +123,11 @@ function startFeed(): void {
     const archive = archiveRunning ? { pieces: path.join(run, '%09d.mkv'), list: path.join(run, 'segments.csv') } : undefined
     if (archive) fs.mkdirSync(run, { recursive: true })
     else log.warn('Capture disk is below its reserve. Continuing the OBS feed without writing camera segments.')
-    const process = spawn(binary, captureArguments(config.rtspUrl, config.udpPort, archive),
+    const launchConfig = config
+    const decode = captureDecode
+    const process = spawn(binary, captureArguments(config.rtspUrl, config.udpPort, archive, decode),
       { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] })
+    log.info(`Starting Tail 2 feed with ${decode === 'cuda' ? 'CUDA' : 'software'} decoding and scaling`)
     child = process
     sampledFile = ''
     sampledBytes = 0
@@ -130,6 +135,7 @@ function startFeed(): void {
     feed = 'connecting'
     updatePhotoCapture()
     let errors = ''
+    let cudaFailed = false
     let pending = ''
     process.stdin.on('error', () => {})
     process.stdout.on('data', (chunk: Buffer) => {
@@ -140,7 +146,11 @@ function startFeed(): void {
         updatePhotoCapture()
       }
     })
-    process.stderr.on('data', (chunk: Buffer) => { errors = (errors + chunk.toString()).slice(-1200) })
+    process.stderr.on('data', (chunk: Buffer) => {
+      const message = errors + chunk.toString()
+      if (decode === 'cuda' && cudaFeedError.test(message)) cudaFailed = true
+      errors = message.slice(-1200)
+    })
     process.once('error', (error) => { errors = error.message })
     process.once('close', (code) => {
       if (process !== child) return
@@ -150,6 +160,10 @@ function startFeed(): void {
       spaceCheck = null
       if (config.enabled) {
         log.warn(`Camera feed exited (${code}): ${errorMessage(errors.trim())}`)
+        if (code && cudaFailed && config === launchConfig) {
+          captureDecode = 'software'
+          log.warn('CUDA camera feed failed. Retrying with software decoding and scaling.')
+        }
         retryFeed()
       } else {
         feed = 'off'
@@ -225,6 +239,20 @@ function saveJob(job: CaptureJob): void {
   jobs.set(job.id, job)
 }
 
+async function buildBrowse(binary: string, source: string, target: string) {
+  if (captureDecode === 'cuda') {
+    try {
+      const result = await encodeBrowse(binary, source, target, true)
+      if (!result.index) throw new Error('CUDA output did not provide a complete frame index.')
+      log.info(`Decoded and scaled a ${result.frames}-frame flip book with CUDA`)
+      return result
+    } catch (error) {
+      log.warn(`CUDA flip-book processing failed. Retrying with software: ${errorMessage(error)}`)
+    }
+  }
+  return encodeBrowse(binary, source, target)
+}
+
 async function buildBook(job: CaptureJob): Promise<number> {
   const from = job.startedAt - marginMs
   const to = job.stoppedAt + marginMs
@@ -262,7 +290,7 @@ async function buildBook(job: CaptureJob): Promise<number> {
       '-f', 'concat', '-safe', '0', '-i', listPath,
       '-t', ((end - closed[0].start) / 1_000).toFixed(3), '-map', '0:v:0', '-c:v', 'copy', source,
     ])
-    const { frames, index } = await encodeBrowse(binary, source, browse)
+    const { frames, index } = await buildBrowse(binary, source, browse)
     if (index?.ticks.some((tick, i) => i > 0 && (tick - index.ticks[i - 1]) * index.secondsPerTick > 2)) {
       throw new Error('The camera recording has a gap of more than two seconds. The camera segments are saved.')
     }
@@ -349,6 +377,7 @@ export function configureStationCapture(next: StationCaptureSettings): void {
   }
   settings.set('stationCapture', { ...next, folder, rtspUrl: parsed.toString() })
   config = { ...next, folder, rtspUrl: parsed.toString() }
+  captureDecode = 'cuda'
   jobs.clear()
   if (folder) loadJobs()
   stopFeed()

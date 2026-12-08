@@ -6,17 +6,28 @@ export interface FrameIndex {
   ticks: number[]
 }
 
-export function captureArguments(rtspUrl: string, udpPort: number, archive?: { pieces: string; list: string }): string[] {
+export function captureArguments(
+  rtspUrl: string,
+  udpPort: number,
+  archive: { pieces: string; list: string } | undefined,
+  decode: 'cuda' | 'software',
+): string[] {
+  const cuda = decode === 'cuda'
   const args = [
     '-hide_banner', '-nostats', '-loglevel', 'warning', '-progress', 'pipe:1',
-    '-rtsp_transport', 'tcp', '-timeout', '5000000', '-i', rtspUrl,
+    '-rtsp_transport', 'tcp', '-timeout', '5000000',
   ]
+  if (cuda) args.push('-hwaccel', 'cuda', '-hwaccel_output_format', 'cuda')
+  args.push('-i', rtspUrl)
   if (archive) args.push(
     '-map', '0:v:0', '-c:v', 'copy', '-f', 'segment', '-segment_time', '10',
     '-reset_timestamps', '1', '-segment_list_type', 'csv', '-segment_list', archive.list, archive.pieces,
   )
+  const scale = cuda
+    ? 'scale_cuda=1920:1080:format=nv12:interp_algo=bicubic'
+    : 'scale=1920:1080,format=yuv420p'
   return [...args,
-    '-map', '0:v:0', '-vf', 'scale=1920:1080,fps=30,format=yuv420p',
+    '-map', '0:v:0', '-vf', `fps=30,${scale}`,
     '-c:v', 'h264_nvenc', '-preset', 'p1', '-tune', 'ull', '-g', '30', '-b:v', '8M',
     '-f', 'mpegts', `udp://127.0.0.1:${udpPort}?pkt_size=1316`,
   ]
@@ -54,15 +65,22 @@ export function runFfmpeg(binary: string, args: string[], onLog?: (line: string)
   })
 }
 
-export async function encodeBrowse(binary: string, source: string, target: string): Promise<{ frames: number; index?: FrameIndex }> {
+export async function encodeBrowse(
+  binary: string, source: string, target: string, useCuda = false,
+): Promise<{ frames: number; index?: FrameIndex }> {
   let secondsPerTick = 0
   const ticks: number[] = []
   let indexValid = true
+  // Limit the background decoder so the 4K camera can keep its live feed.
+  const input = useCuda ? ['-readrate', '0.9', '-hwaccel', 'cuda', '-hwaccel_output_format', 'cuda'] : []
+  const scale = useCuda
+    ? 'scale_cuda=1920:1080:format=nv12:interp_algo=bicubic,hwdownload,format=nv12,format=yuv420p'
+    : 'scale=1920:1080'
   // Normalize timestamps to one 60 fps slot per decoded frame. There is no frame
   // duplication or dropping, so the displayed browse index is the 4K decode index.
   const frames = await runFfmpeg(binary, [
-    '-copyts', '-i', source, '-map', '0:v:0', '-an',
-    '-vf', `showinfo=checksum=0,scale=1920:1080,setsar=1,settb=1/${BROWSE_FPS},setpts=N`,
+    '-copyts', ...input, '-i', source, '-map', '0:v:0', '-an',
+    '-vf', `showinfo=checksum=0,${scale},setsar=1,settb=1/${BROWSE_FPS},setpts=N`,
     '-enc_time_base', `1:${BROWSE_FPS}`, '-vsync', '0',
     '-c:v', 'libx264', '-preset', 'veryfast', '-threads', '2', '-crf', '20',
     '-pix_fmt', 'yuv420p', '-g', '60', '-movflags', '+faststart', target,
