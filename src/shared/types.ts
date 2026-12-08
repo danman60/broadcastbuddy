@@ -479,6 +479,7 @@ export interface AppSettings {
   cameraExpo?: number // gamepad expo curve strength (0–1). Default 0.6.
   autoDirector?: AutoDirectorConfig
   xboxButtonMap?: Record<string, string> // Xbox button index → action ('preset:3', 'move:2', 'none'…); unset = default map
+  xboxInvertVertical?: boolean // Reverse left-stick tilt when one PTZ is configured.
   cameraStickMaxSpeed?: number // gamepad max gimbal velocity at full deflection (1–178). Default 30.
   cameraPresetThumbs?: Record<string, string> // preset thumbnails, key `${camera}:${slot}` → small JPEG data URL snapped from the UVC preview on save
   cameraCommandRateHz?: number // shared command-sender flush rate (Hz). Default 10.

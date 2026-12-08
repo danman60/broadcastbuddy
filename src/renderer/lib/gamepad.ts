@@ -14,7 +14,10 @@
  *   buttons: 0 A · 1 B · 2 X · 3 Y · 4 LB · 5 RB · 6 LT · 7 RT · 8 Back · 9 Start
  *            10 LS · 11 RS · 12 Up · 13 Down · 14 Left · 15 Right · 16 Guide
  *
- * Mapping implemented (DUAL camera — both live at once, NOT active-cam-gated):
+ * Single camera: left stick pans and tilts, right stick Y zooms, Start toggles
+ * Auto, and A/B/X/Y recall presets 1–4. Vertical tilt can be inverted.
+ *
+ * Dual camera mapping (both active):
  *   - LEFT stick  → camera 1 pan/tilt (tilt inverted: stick-up = tilt-up).
  *   - RIGHT stick → camera 2 pan/tilt (tilt inverted: stick-up = tilt-up).
  *   - LT(6) HOLD → camera 1 zoom IN, velocity-dependent (light pull = crawl,
@@ -109,6 +112,8 @@ export const XBOX_BUTTONS: { index: number; name: string; def: string }[] = [
   { index: 11, name: 'Right stick click', def: 'axisLock' },
 ]
 
+const SINGLE_PTZ_BUTTONS = new Set([0, 1, 2, 3, 9])
+
 export type AxisLock = 'free' | 'pan' | 'tilt'
 
 export interface GamepadConfig {
@@ -118,6 +123,7 @@ export interface GamepadConfig {
   // Axis lock: 'pan' = pan only (tilt zeroed — no more up/down drift during a
   // simple pan), 'tilt' = tilt only, 'free' = both. Applies to BOTH sticks.
   axisLock?: AxisLock
+  invertVertical?: boolean
 }
 
 interface ButtonEdges {
@@ -155,7 +161,7 @@ function applyDeadzoneExpo(
   expo: number,
 ): { x: number; y: number } {
   const m = Math.hypot(x, y)
-  if (m < deadzone) return { x: 0, y: 0 }
+  if (m <= deadzone) return { x: 0, y: 0 }
   // Rescale magnitude so it ramps 0→1 across [deadzone, 1].
   const scaled = (m - deadzone) / (1 - deadzone)
   const ux = x / m
@@ -216,14 +222,12 @@ export class GamepadController {
     control.stopAllNow()
   }
 
-  /** Operator's button assignments (settings.xboxButtonMap); missing entries use the default. */
-  // One PTZ (no camera 2): both triggers drive camera 1 — RT pressure = zoom in, LT pressure = zoom
-  // out — instead of RT zooming a camera that doesn't exist (owner 2026-10-31 "pressure sensitive Xbox triggers").
   private singlePtz = false
   setSinglePtz(on: boolean): void {
     this.singlePtz = on
   }
 
+  /** Operator's dual-camera button assignments. Missing entries use the default. */
   setButtonMap(map: Record<string, string> | undefined): void {
     this.buttonMap = map ?? {}
   }
@@ -356,19 +360,21 @@ export class GamepadController {
     const scale = this.cfg.maxSpeed ?? DEFAULT_STICK_MAX_SPEED
     const lock = this.cfg.axisLock ?? 'free'
 
-    // ── Camera 1 pan/tilt from the LEFT stick (tilt inverted: stick-up = tilt-up) ──
+    // Camera 1 pan/tilt from the left stick. The browser's Y axis is down-positive.
     const lx = pad.axes[0] ?? 0
     const ly = pad.axes[1] ?? 0
     const lStick = applyDeadzoneExpo(lx, ly, this.cfg.deadzone, this.cfg.expo)
     const yaw1 = lock === 'tilt' ? 0 : lStick.x * scale
-    const pitch1 = lock === 'pan' ? 0 : -lStick.y * scale // invert: up on stick → tilt up
+    // The Tail 2 moved downward with positive pitch on the one-camera station.
+    const tiltDirection = this.singlePtz && !this.cfg.invertVertical ? 1 : -1
+    const pitch1 = lock === 'pan' ? 0 : tiltDirection * lStick.y * scale
 
-    // ── Camera 2 pan/tilt from the RIGHT stick (tilt inverted: stick-up = tilt-up) ──
+    // The right stick pans and tilts camera 2 only in the two-camera setup.
     const rx = pad.axes[2] ?? 0
     const ry = pad.axes[3] ?? 0
     const rStick = applyDeadzoneExpo(rx, ry, this.cfg.deadzone, this.cfg.expo)
-    const yaw2 = lock === 'tilt' ? 0 : rStick.x * scale
-    const pitch2 = lock === 'pan' ? 0 : -rStick.y * scale // invert: up on stick → tilt up
+    const yaw2 = this.singlePtz || lock === 'tilt' ? 0 : rStick.x * scale
+    const pitch2 = this.singlePtz || lock === 'pan' ? 0 : -rStick.y * scale
 
     // ── Per-stick interlock: each stick disables ITS OWN camera's AI on first
     // deflection (edge), and re-arms when that stick returns to center. ──
@@ -418,19 +424,22 @@ export class GamepadController {
       }
     }
     if (this.singlePtz) {
-      const rt = analog(7), lt = analog(6)
-      if (rt > ZOOM_TRIGGER_DEADZONE) zoomFor(1, rt, false)
-      else if (lt > ZOOM_TRIGGER_DEADZONE) control.setZoomFor(1, { dir: 'out', speed: Math.max(1, Math.min(ZOOM_IN_MAX_SPEED, Math.ceil(lt * ZOOM_IN_MAX_SPEED))) })
-      else zoomFor(1, 0, pressed(4) || pressed(5))
+      const zoom = applyDeadzoneExpo(0, ry, this.cfg.deadzone, this.cfg.expo).y
+      const speed = Math.min(ZOOM_IN_MAX_SPEED, Math.ceil(Math.abs(zoom) * ZOOM_IN_MAX_SPEED))
+      control.setZoomFor(1, speed ? { dir: zoom < 0 ? 'in' : 'out', speed } : null)
       control.setZoomFor(2, null)
     } else {
       zoomFor(1, analog(6), pressed(4)) // LT / LB → camera 1
       zoomFor(2, analog(7), pressed(5)) // RT / RB → camera 2
     }
 
-    // ── Edge-triggered buttons (assignable, Settings → Camera → Xbox Controller) ──
     for (const b of XBOX_BUTTONS) {
-      if (this.edgePress(b.index, pressed(b.index))) this.runAction(this.buttonMap[b.index] ?? b.def, pad)
+      if (!this.edgePress(b.index, pressed(b.index))) continue
+      if (this.singlePtz) {
+        if (SINGLE_PTZ_BUTTONS.has(b.index)) this.runAction(b.def, pad)
+      } else {
+        this.runAction(this.buttonMap[b.index] ?? b.def, pad)
+      }
     }
   }
 }

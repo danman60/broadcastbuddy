@@ -68,7 +68,9 @@ export function Settings() {
   const [stickMaxSpeed, setStickMaxSpeed] = useState(30)
   const [stickDeadzone, setStickDeadzone] = useState(0.12)
   const [stickExpo, setStickExpo] = useState(0.6)
+  const [xboxInvertVertical, setXboxInvertVertical] = useState(false)
   const [xboxMap, setXboxMap] = useState<Record<string, string>>({})
+  const singlePtz = !settings?.cameraHost2?.trim()
   const [adScenes, setAdScenes] = useState<string[]>([])
   const [adMin, setAdMin] = useState(6)
   const [adMax, setAdMax] = useState(14)
@@ -173,6 +175,7 @@ export function Settings() {
       setStickMaxSpeed(typeof settings.cameraStickMaxSpeed === 'number' ? settings.cameraStickMaxSpeed : 30)
       setStickDeadzone(typeof settings.cameraJoystickDeadzone === 'number' ? settings.cameraJoystickDeadzone : 0.12)
       setStickExpo(typeof settings.cameraExpo === 'number' ? settings.cameraExpo : 0.6)
+      setXboxInvertVertical(settings.xboxInvertVertical === true)
       setXboxMap(settings.xboxButtonMap ?? {})
       setAdScenes(settings.autoDirector?.scenes ?? [])
       setAdMin(settings.autoDirector?.minShotSec ?? 6)
@@ -426,6 +429,7 @@ export function Settings() {
     await window.api.settingsSet('cameraStickMaxSpeed', Math.max(1, Math.min(178, stickMaxSpeed)))
     await window.api.settingsSet('cameraJoystickDeadzone', Math.max(0, Math.min(0.5, stickDeadzone)))
     await window.api.settingsSet('cameraExpo', Math.max(0, Math.min(1, stickExpo)))
+    await window.api.settingsSet('xboxInvertVertical', xboxInvertVertical)
     await window.api.settingsSet('xboxButtonMap', xboxMap)
     const min = Math.max(1, Math.min(120, adMin))
     await window.api.settingsSet('autoDirector', { scenes: adScenes, minShotSec: min, maxShotSec: Math.max(min, Math.min(300, adMax)), sceneTimes: adTimes,
@@ -648,14 +652,24 @@ export function Settings() {
             />
             <span style={{ fontSize: 11, minWidth: 70, textAlign: 'right' }}>{stickExpo.toFixed(2)}</span>
           </div>
+          {singlePtz && (
+            <>
+              <label className="settings-field-inline">
+                <input type="checkbox" checked={xboxInvertVertical} onChange={(e) => setXboxInvertVertical(e.target.checked)} />
+                Invert vertical tilt on the left stick
+              </label>
+              <p style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 4 }}>
+                Left stick pans and tilts. Right stick up/down zooms in/out. Start toggles Auto.
+                A, B, X and Y recall presets 1–4.
+              </p>
+            </>
+          )}
           <p style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 4 }}>
-            Applies to both Xbox sticks (left = Cam 1, right = Cam 2). Max Speed caps the
-            gimbal velocity at full deflection — 30 is a slow cinematic crawl, 178 is
-            near the gimbal&apos;s hardware limit. Higher Expo makes small deflections even
-            gentler without losing the top end. Changes apply live once saved.
+            Max Speed caps gimbal speed. Higher Expo makes small movements gentler.
+            Changes apply once saved.
           </p>
-          <div style={{ fontWeight: 600, fontSize: 12, marginTop: 10 }}>Button assignments</div>
-          {XBOX_BUTTONS.map((b) => (
+          {!singlePtz && <div style={{ fontWeight: 600, fontSize: 12, marginTop: 10 }}>Button assignments</div>}
+          {!singlePtz && XBOX_BUTTONS.map((b) => (
             <div className="settings-field-inline" key={b.index}>
               <label style={{ minWidth: 130 }}>{b.name}</label>
               <select
@@ -678,10 +692,12 @@ export function Settings() {
               </select>
             </div>
           ))}
-          <p style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 4 }}>
-            LB/RB/LT/RT stay zoom and the sticks stay pan/tilt. Saved recorded shots are listed as
-            &quot;Shot:&quot; choices. Changes apply once saved.
-          </p>
+          {!singlePtz && (
+            <p style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 4 }}>
+              Left stick pans and tilts camera 1; right stick pans and tilts camera 2.
+              LB/RB/LT/RT control zoom. Saved recorded shots are listed as &quot;Shot:&quot; choices.
+            </p>
+          )}
         </div>
 
         <div className="settings-group">

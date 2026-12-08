@@ -31,8 +31,9 @@ type NippleManager = ReturnType<typeof nipplejs.create>
 
 export function CameraPanel(): React.ReactElement {
   const settings = useStore((s) => s.settings)
-  const autoMode = settings?.cameraAutoMode === true
-  const host = (settings?.cameraHost || '').trim()
+  if (!settings) return <div role="status">Loading camera settings…</div>
+  const autoMode = settings.cameraAutoMode === true
+  const host = (settings.cameraHost || '').trim()
   // Feature active = autoMode OR a host set (mirrors isCameraFeatureActive in main).
   const featureActive = autoMode || host.length > 0
 
@@ -109,6 +110,7 @@ function CameraPanelActive(): React.ReactElement {
   const deadzone = settings?.cameraJoystickDeadzone ?? 0.12
   const expo = settings?.cameraExpo ?? 0.6
   const stickMaxSpeed = settings?.cameraStickMaxSpeed ?? 30
+  const invertVertical = settings?.xboxInvertVertical === true
   const rateHz = settings?.cameraCommandRateHz ?? 10
   const savedDeviceId = settings?.cameraPreviewDeviceId ?? ''
 
@@ -279,7 +281,10 @@ function CameraPanelActive(): React.ReactElement {
   useEffect(() => {
     const ctrl = new GamepadController(
       {
-        onRecallPreset: (n) => { void window.api.cameraRecallPreset({ n }) },
+        onRecallPreset: (n) => {
+          if (useStore.getState().settings?.cameraHost2?.trim()) void window.api.cameraRecallPreset({ n })
+          else void window.api.cameraRecallPresetFor({ camera: 1, n })
+        },
         onGoHome: () => { void window.api.cameraGoHome() },
         onToggleAi: () => { void toggleAi() },
         onCycleTrackingSpeed: (mode) => { void window.api.cameraSetTrackingSpeed({ mode }) },
@@ -305,7 +310,7 @@ function CameraPanelActive(): React.ReactElement {
         },
         onConnection: (label) => setPadLabel(label),
       },
-      { deadzone, expo, maxSpeed: stickMaxSpeed, axisLock },
+      { deadzone, expo, maxSpeed: stickMaxSpeed, axisLock, invertVertical },
     )
     gamepadRef.current = ctrl
     ctrl.setButtonMap(useStore.getState().settings?.xboxButtonMap)
@@ -320,8 +325,8 @@ function CameraPanelActive(): React.ReactElement {
 
   // Push live deadzone/expo/max-speed/axis-lock edits into the controller.
   useEffect(() => {
-    gamepadRef.current?.updateConfig({ deadzone, expo, maxSpeed: stickMaxSpeed, axisLock })
-  }, [deadzone, expo, stickMaxSpeed, axisLock])
+    gamepadRef.current?.updateConfig({ deadzone, expo, maxSpeed: stickMaxSpeed, axisLock, invertVertical })
+  }, [deadzone, expo, stickMaxSpeed, axisLock, invertVertical])
 
   const xboxButtonMap = settings?.xboxButtonMap
   useEffect(() => {
@@ -341,7 +346,8 @@ function CameraPanelActive(): React.ReactElement {
     const next = !aiEnabledRef.current
     aiEnabledRef.current = next
     setAiEnabled(next)
-    await window.api.cameraSetAiEnable({ on: next })
+    if (useStore.getState().settings?.cameraHost2?.trim()) await window.api.cameraSetAiEnable({ on: next })
+    else await window.api.cameraSetAiEnableFor({ camera: 1, on: next })
     const updated = await window.api.settingsSet('cameraAutoMode', next)
     setSettings(updated)
     // AUTO tracks whoever is framed right now — no routine re-apply, which snapped to the

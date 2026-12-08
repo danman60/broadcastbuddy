@@ -64,7 +64,13 @@ async function addCameraSource(): Promise<void> {
   const current = await obs.sendRequest('GetCurrentProgramScene') as { currentProgramSceneName?: string }
   if (!current?.currentProgramSceneName) throw new Error('Connect the companion to OBS WebSocket first.')
   const sceneName = current.currentProgramSceneName
-  const inputSettings = { is_local_file: false, input: `udp://127.0.0.1:${capture.udpPort}`, input_format: 'mpegts', restart_on_activate: false }
+  const inputSettings = {
+    is_local_file: false,
+    input: `udp://127.0.0.1:${capture.udpPort}`,
+    input_format: 'mpegts',
+    buffering_mb: 0,
+    restart_on_activate: false,
+  }
   const inputs = await obs.sendRequest('GetInputList') as { inputs?: Array<{ inputName: string }> }
   if (!inputs.inputs?.some((input) => input.inputName === inputName)) {
     await obs.sendRequest('CreateInput', { sceneName, inputName, inputKind: 'ffmpeg_source', inputSettings, sceneItemEnabled: true })
