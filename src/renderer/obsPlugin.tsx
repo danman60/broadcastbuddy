@@ -32,6 +32,35 @@ const client: StationCaptureClient = {
   stationSavePhoto: (id, frame) => control('save-photo', { id, frame }),
 }
 
+const presetButtons = ['A', 'B', 'X', 'Y'] as const
+
+function XboxControllerGuide() {
+  return <details className="obs-controller-guide">
+    <summary>Xbox controls · Single camera</summary>
+    <div className="obs-controller-diagram" aria-hidden="true">
+      <span className="obs-controller-body" />
+      <kbd className="obs-stick obs-left-stick">L</kbd>
+      <kbd className="obs-stick obs-right-stick">R</kbd>
+      <kbd className="obs-menu-button">≡</kbd>
+      {presetButtons.map((button) =>
+        <kbd key={button} className="obs-face-button" data-button={button}>{button}</kbd>)}
+    </div>
+    <dl>
+      <dt>Left stick</dt><dd>Pan and tilt</dd>
+      <dt>Right stick</dt><dd>Up zooms in. Down zooms out.</dd>
+      <dt>Menu (Start)</dt><dd>Toggle Auto tracking</dd>
+      <dt>Recall presets</dt>
+      <dd>
+        <ul className="obs-controller-presets">
+          {presetButtons.map((button, index) =>
+            <li key={button}><kbd data-button={button}>{button}</kbd> {index + 1}</li>)}
+        </ul>
+      </dd>
+    </dl>
+    <p className="obs-controller-tip">Invert left-stick tilt in Settings → Camera → Xbox Controller.</p>
+  </details>
+}
+
 function ObsPlugin() {
   const [capture, setCapture] = useState<PhotoCaptureIndicator | null>(null)
   const [host, setHost] = useState('')
@@ -70,6 +99,7 @@ function ObsPlugin() {
           <button key={preset} className="btn btn-ghost btn-sm" disabled={busy}
             aria-label={`Recall preset ${preset}`} onClick={() => void act('camera-preset', { preset })}>{preset}</button>)}
       </div>
+      <XboxControllerGuide />
       <div className="station-player-controls">
         <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void act('obs-source', {}, 'Camera source available in the OBS program scene.')}>Add camera to OBS scene</button>
         <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void act('open-companion')}>More BroadcastBuddy controls</button>
