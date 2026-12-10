@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { IPC } from '../../shared/types'
 import type { OverlayState, Trigger, AppSettings, Session, MappingPreset, DayChecklistKind } from '../../shared/types'
 
 interface AppStore {
@@ -98,10 +99,11 @@ export const useStore = create<AppStore>((set) => ({
 export function initStoreListeners(): void {
   // Idempotent: clear any prior registration first. RecoveryBanner.restore()
   // re-calls this, and React StrictMode double-mounts App in dev — without this
-  // the 3 store listeners would stack and every state push would fire twice.
+  // the store listeners would stack and every state push would fire twice.
   window.api.removeAllListeners('overlay:state-update')
   window.api.removeAllListeners('triggers:updated')
   window.api.removeAllListeners('session:updated')
+  window.api.removeAllListeners(IPC.SETTINGS_XBOX_INVERT_VERTICAL)
 
   window.api.on('overlay:state-update', (state) => {
     useStore.getState().setOverlayState(state as OverlayState)
@@ -118,6 +120,13 @@ export function initStoreListeners(): void {
 
   window.api.on('session:updated', (session) => {
     useStore.getState().setCurrentSession(session as Session | null)
+  })
+
+  window.api.on(IPC.SETTINGS_XBOX_INVERT_VERTICAL, (inverted) => {
+    const store = useStore.getState()
+    if (store.settings && typeof inverted === 'boolean') {
+      store.setSettings({ ...store.settings, xboxInvertVertical: inverted })
+    }
   })
 }
 

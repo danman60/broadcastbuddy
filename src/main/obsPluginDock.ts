@@ -1,4 +1,5 @@
 import express from 'express'
+import { BrowserWindow } from 'electron'
 import type { Server } from 'http'
 import { randomUUID, timingSafeEqual } from 'crypto'
 import { mkdir } from 'fs/promises'
@@ -8,6 +9,7 @@ import { createConnection } from 'net'
 import { pipeline } from 'stream/promises'
 import { setTimeout as delay } from 'timers/promises'
 import { DEFAULT_STATION_CAPTURE } from '../shared/stationCapture'
+import { IPC } from '../shared/types'
 import { createLogger } from './logger'
 import { getStationCaptureStatus, configureStationCapture, retryBook, saveFrame } from './services/stationCapture'
 import { goHomeViaCamera, recallCameraPreset, resetCameraConnection, setCameraAutoMode } from './services/cameraDirector'
@@ -207,7 +209,7 @@ export function startObsPluginDock(session: ObsPluginSession, showCompanion: () 
   dock.post('/control/:action', express.json({ limit: '8kb' }), async (req, res) => {
     if (!valid(req.get('Authorization')?.slice(7))) { res.sendStatus(401); return }
     try {
-      const { config, id, frame, preset, host } = req.body ?? {}
+      const { config, id, frame, preset, host, inverted } = req.body ?? {}
       let result: unknown = null
       switch (req.params.action) {
         case 'status': result = { config: settings.get('stationCapture'), status: getStationCaptureStatus() }; break
@@ -234,6 +236,16 @@ export function startObsPluginDock(session: ObsPluginSession, showCompanion: () 
             resetCameraConnection()
           }
           result = settings.get('cameraHost') ?? ''
+          break
+        case 'camera-invert-y':
+          if (inverted !== undefined) {
+            if (typeof inverted !== 'boolean') throw new Error('Choose whether to invert vertical tilt.')
+            settings.set('xboxInvertVertical', inverted)
+            for (const window of BrowserWindow.getAllWindows()) {
+              if (!window.isDestroyed()) window.webContents.send(IPC.SETTINGS_XBOX_INVERT_VERTICAL, inverted)
+            }
+          }
+          result = settings.get('xboxInvertVertical') === true
           break
         case 'camera-home': goHomeViaCamera(); break
         case 'camera-preset':

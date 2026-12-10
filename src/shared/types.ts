@@ -1018,6 +1018,7 @@ export const IPC = {
   // Settings
   SETTINGS_GET: 'settings:get',
   SETTINGS_SET: 'settings:set',
+  SETTINGS_XBOX_INVERT_VERTICAL: 'settings:xbox-invert-vertical',
   SETTINGS_BROWSE_FILE: 'settings:browse-file',
 
   // Logo

@@ -57,7 +57,6 @@ function XboxControllerGuide() {
         </ul>
       </dd>
     </dl>
-    <p className="obs-controller-tip">Invert left-stick tilt in Settings → Camera → Xbox Controller.</p>
     <p className="obs-controller-tip">On a Logitech F310, turn Mode off if the left stick acts like the D-pad.</p>
   </details>
 }
@@ -67,11 +66,19 @@ function ObsPlugin() {
   const [host, setHost] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
+  const [inverted, setInverted] = useState<boolean | null>(null)
+  const [savingInvert, setSavingInvert] = useState(false)
   const [showControls, setShowControls] = useState(false)
   const [showAlerts, setShowAlerts] = useState(0)
   const showFrame = useRef<HTMLIFrameElement>(null)
   useEffect(() => {
     void control<string>('camera-host').then(setHost, (error: Error) => setNotice(error.message))
+    const readInvert = (): void => {
+      void control<boolean>('camera-invert-y').then(setInverted, (error: Error) => setNotice(error.message))
+    }
+    readInvert()
+    window.addEventListener('focus', readInvert)
+    return () => window.removeEventListener('focus', readInvert)
   }, [])
   useEffect(() => {
     function receiveShowAlerts(event: MessageEvent): void {
@@ -90,6 +97,14 @@ function ObsPlugin() {
     try { await control(action, params); setNotice(message) }
     catch (error) { setNotice((error as Error).message) }
     finally { setBusy(false) }
+  }
+
+  async function saveInvert(next: boolean): Promise<void> {
+    setSavingInvert(true)
+    setNotice('')
+    try { setInverted(await control<boolean>('camera-invert-y', { inverted: next })) }
+    catch (error) { setNotice((error as Error).message) }
+    finally { setSavingInvert(false) }
   }
 
   return <main className="settings-body obs-plugin-dock">
@@ -123,6 +138,11 @@ function ObsPlugin() {
             <button key={preset} className="btn btn-ghost btn-sm" disabled={busy}
               aria-label={`Recall preset ${preset}`} onClick={() => void act('camera-preset', { preset })}>{preset}</button>)}
         </div>
+        <label className="checkbox-row">
+          <input type="checkbox" checked={inverted ?? false} disabled={inverted === null || savingInvert}
+            onChange={(event) => void saveInvert(event.target.checked)} />
+          Invert Y (left-stick tilt)
+        </label>
         <XboxControllerGuide />
         <div className="station-player-controls">
           <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void act('obs-source', {}, 'Camera source available in the OBS program scene.')}>Add camera to OBS scene</button>
