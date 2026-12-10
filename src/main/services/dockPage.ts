@@ -3,7 +3,7 @@
 // (same commands as the Stream Deck / tablet) so production control + show alerts
 // live inside OBS, no app switching. Stateless: renders whatever `state` BB pushes.
 
-export function buildDockHTML(wsPort: number): string {
+export function buildDockHTML(wsPort: number, embeddedNonce?: string): string {
   return `<!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>BroadcastBuddy Dock</title>
@@ -13,6 +13,7 @@ export function buildDockHTML(wsPort: number): string {
   * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font:13px/1.3 system-ui,Segoe UI,sans-serif;
          user-select:none; padding:8px; }
+  body.embedded { --bg:#0a0e1a; --panel:#141a2b; --line:#2a3350; --dim:#b4bfd8; --accent:#7c4dff; }
   h2 { font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--dim); margin:10px 0 5px; }
   button { font:inherit; color:var(--text); background:var(--panel); border:1px solid var(--line);
            border-radius:6px; padding:9px 4px; cursor:pointer; min-width:0; }
@@ -63,7 +64,7 @@ export function buildDockHTML(wsPort: number): string {
   @keyframes vack { 0% { transform:scale(.8); opacity:0; } 8% { transform:scale(1.06); opacity:1; } 16% { transform:scale(1); }
                     80% { opacity:1; } 100% { opacity:0; } }
 </style></head>
-<body>
+<body${embeddedNonce ? ' class="embedded"' : ''}>
   <div id="alerts"><ul id="alertList"></ul><button id="ack">ACKNOWLEDGE</button></div>
   <div class="chips" id="chips"></div>
 
@@ -91,7 +92,7 @@ export function buildDockHTML(wsPort: number): string {
     <button data-cmd="hideLT">HIDE</button><button data-cmd="nextTrigger">▶</button>
   </div>
   </section>
-<script>
+<script${embeddedNonce ? ` nonce="${embeddedNonce}"` : ''}>
 (function () {
   var WS_URL = 'ws://' + (location.hostname || '127.0.0.1') + ':${wsPort}';
   var ws = null, connected = false, state = null, everConnected = false;
@@ -153,6 +154,10 @@ export function buildDockHTML(wsPort: number): string {
     box.style.display = alerts.length ? 'block' : 'none';
     $('alertList').innerHTML = alerts.map(function (a) { return '<li>' + esc(a.text) + '</li>'; }).join('');
     box.classList.toggle('acked', alerts.length > 0 && alerts.every(function (a) { return a.acked; }));
+    ${embeddedNonce ? `window.parent.postMessage({
+      type: 'broadcastbuddy-show-alerts',
+      unacknowledged: alerts.filter(function (alert) { return !alert.acked; }).length,
+    }, location.origin);` : ''}
 
     var c = [];
     if (!connected) c.push(chip('BB offline', 'bad'));
@@ -209,10 +214,10 @@ export function buildDockHTML(wsPort: number): string {
       : '';
   }
 
-  setInterval(function () {
+  ${embeddedNonce ? '' : `setInterval(function () {
     var a = currentAlerts();
     if (a.length && a.some(function (x) { return !x.acked; })) beep();
-  }, 3000);
+  }, 3000);`}
 
   function connect() {
     ws = new WebSocket(WS_URL);

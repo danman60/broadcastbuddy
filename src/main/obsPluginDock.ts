@@ -6,6 +6,7 @@ import { join } from 'path'
 import { Readable } from 'stream'
 import { createConnection } from 'net'
 import { pipeline } from 'stream/promises'
+import { setTimeout as delay } from 'timers/promises'
 import { DEFAULT_STATION_CAPTURE } from '../shared/stationCapture'
 import { createLogger } from './logger'
 import { getStationCaptureStatus, configureStationCapture, retryBook, saveFrame } from './services/stationCapture'
@@ -13,6 +14,7 @@ import { goHomeViaCamera, recallCameraPreset, resetCameraConnection, setCameraAu
 import { chooseCaptureFolder, openCaptureFolder, serveBrowseCopy } from './stationCaptureIpc'
 import * as obs from './services/obsConnection'
 import * as settings from './services/settings'
+import { buildDockHTML } from './services/dockPage'
 
 const log = createLogger('obsPluginDock')
 const inputName = 'BroadcastBuddy Tail 2'
@@ -53,6 +55,56 @@ function announceDock(session: ObsPluginSession, port: number, attempt = 0): voi
     pipe.destroy()
     if (attempt < 10) setTimeout(() => announceDock(session, port, attempt + 1), 500).unref()
   })
+}
+
+function rtspInputAddress(input: unknown): string | undefined {
+  if (typeof input !== 'string') return
+  try {
+    const url = new URL(input)
+    if (url.protocol === 'rtsp:') return `${url.hostname.toLowerCase()}:${url.port || '554'}${url.pathname}`
+  } catch { /* OBS may have an empty or non-URL input. */ }
+}
+
+export async function checkObsCameraReader(rtspUrl: string, obsPort: number): Promise<string | undefined> {
+  if (!obs.isConnectedTo('127.0.0.1', obsPort)) return 'Waiting for OBS before opening the Tail 2 feed.'
+  const address = rtspInputAddress(rtspUrl)
+  if (!address) return
+  const { inputs } = await obs.sendRequest('GetInputList', { inputKind: 'ffmpeg_source' }) as {
+    inputs: Array<{ inputName: string }>
+  }
+  const sources = await Promise.all(inputs.map(async ({ inputName }) => {
+    const { inputSettings } = await obs.sendRequest('GetInputSettings', { inputName }) as {
+      inputSettings: { input?: string; is_local_file?: boolean; close_when_inactive?: boolean; restart_on_activate?: boolean }
+    }
+    return { inputName, inputSettings }
+  }))
+  for (const { inputName, inputSettings } of sources) {
+    if (inputSettings.is_local_file || rtspInputAddress(inputSettings.input) !== address) continue
+    const active = await obs.sendRequest('GetSourceActive', { sourceName: inputName }) as {
+      videoActive: boolean; videoShowing: boolean
+    }
+    if (active.videoActive || active.videoShowing) {
+      return `The direct camera source “${inputName}” is visible in OBS. Switch to BroadcastBuddy Tail 2.`
+    }
+    if (!inputSettings.close_when_inactive || !inputSettings.restart_on_activate) {
+      await obs.sendRequest('SetInputSettings', {
+        inputName, inputSettings: { close_when_inactive: true, restart_on_activate: true }, overlay: true,
+      })
+    }
+    const inactiveStates = new Set(['OBS_MEDIA_STATE_NONE', 'OBS_MEDIA_STATE_STOPPED', 'OBS_MEDIA_STATE_ENDED'])
+    const readState = async () => (await obs.sendRequest('GetMediaInputStatus', { inputName }) as { mediaState: string }).mediaState
+    if (inactiveStates.has(await readState())) continue
+    const beforeStop = await obs.sendRequest('GetSourceActive', { sourceName: inputName }) as typeof active
+    if (beforeStop.videoActive || beforeStop.videoShowing) return `The direct camera source “${inputName}” is visible in OBS. Switch to BroadcastBuddy Tail 2.`
+    await obs.sendRequest('TriggerMediaInputAction', { inputName, mediaAction: 'OBS_WEBSOCKET_MEDIA_INPUT_ACTION_STOP' })
+    let stopped = false
+    for (let attempt = 0; attempt < 8; attempt++) {
+      await delay(125)
+      if (inactiveStates.has(await readState())) { stopped = true; break }
+    }
+    if (!stopped) return `Waiting for OBS to release the direct camera source “${inputName}”.`
+    log.info(`Stopped inactive duplicate Tail 2 source: ${inputName}`)
+  }
 }
 
 async function addCameraSource(): Promise<void> {
@@ -112,12 +164,22 @@ export function startObsPluginDock(session: ObsPluginSession, showCompanion: () 
       'Cache-Control': 'no-store',
       'Referrer-Policy': 'no-referrer',
       'X-Content-Type-Options': 'nosniff',
-      'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
+      'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'",
     })
     next()
   })
   dock.get('/ready', (req, res) => { res.sendStatus(valid(req.get('Authorization')?.slice(7)) ? 200 : 401) })
   dock.get('/', (_req, res) => res.sendFile(join(renderer, 'obs-plugin.html')))
+  dock.get('/show-controls', (_req, res) => {
+    const { wsPort } = settings.get('server')
+    if (!Number.isInteger(wsPort) || wsPort < 1 || wsPort > 65535) {
+      res.sendStatus(503)
+      return
+    }
+    const nonce = randomUUID().replaceAll('-', '')
+    res.set('Content-Security-Policy', `default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; connect-src ws://127.0.0.1:${wsPort}; frame-ancestors 'self'; base-uri 'none'`)
+    res.type('html').send(buildDockHTML(wsPort, nonce))
+  })
   dock.use('/assets', express.static(join(renderer, 'assets'), { index: false, dotfiles: 'deny' }))
   dock.get('/media/:id', async (req, res) => {
     if (!valid(req.query.key)) { res.sendStatus(401); return }

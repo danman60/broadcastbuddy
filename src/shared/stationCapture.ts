@@ -29,6 +29,7 @@ export type PhotoCaptureIndicator = 'off' | 'waiting' | 'armed' | 'saving' | 'pr
 export interface StationCaptureStatus {
   photoCapture: PhotoCaptureIndicator
   feed: 'off' | 'connecting' | 'live' | 'retrying' | 'low-storage'
+  feedNotice?: string
   recording: boolean
   books: FlipBook[]
   directory: string

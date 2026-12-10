@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { PhotoCaptureIndicator } from '../shared/stationCapture'
 import type { StationCaptureClient } from '../shared/obsPlugin'
@@ -58,6 +58,7 @@ function XboxControllerGuide() {
       </dd>
     </dl>
     <p className="obs-controller-tip">Invert left-stick tilt in Settings → Camera → Xbox Controller.</p>
+    <p className="obs-controller-tip">On a Logitech F310, turn Mode off if the left stick acts like the D-pad.</p>
   </details>
 }
 
@@ -66,8 +67,21 @@ function ObsPlugin() {
   const [host, setHost] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
+  const [showControls, setShowControls] = useState(false)
+  const [showAlerts, setShowAlerts] = useState(0)
+  const showFrame = useRef<HTMLIFrameElement>(null)
   useEffect(() => {
     void control<string>('camera-host').then(setHost, (error: Error) => setNotice(error.message))
+  }, [])
+  useEffect(() => {
+    function receiveShowAlerts(event: MessageEvent): void {
+      if (event.origin !== location.origin || event.source !== showFrame.current?.contentWindow ||
+          event.data?.type !== 'broadcastbuddy-show-alerts') return
+      const count: unknown = event.data.unacknowledged
+      if (typeof count === 'number' && Number.isSafeInteger(count) && count >= 0) setShowAlerts(count)
+    }
+    window.addEventListener('message', receiveShowAlerts)
+    return () => window.removeEventListener('message', receiveShowAlerts)
   }, [])
 
   async function act(action: string, params?: object, message = ''): Promise<void> {
@@ -82,31 +96,42 @@ function ObsPlugin() {
     <header className="obs-plugin-header">
       <h1>BroadcastBuddy</h1>
       <p role="status" data-capture={capture}>{capture ? photoCaptureLabel[capture] : 'Connecting…'}</p>
+      <div className="obs-dock-views" role="group" aria-label="Dock views">
+        <button className="btn btn-ghost btn-sm" aria-pressed={!showControls}
+          onClick={() => setShowControls(false)}>Camera &amp; photos</button>
+        <button className="btn btn-ghost btn-sm" aria-pressed={showControls}
+          onClick={() => setShowControls(true)}>
+          Show controls{showAlerts > 0 && <span className="obs-dock-alert"> · {showAlerts} {showAlerts === 1 ? 'alert' : 'alerts'}</span>}
+        </button>
+      </div>
     </header>
-    <section className="settings-group station-capture">
-      <label className="settings-field">
-        PTZ camera host
-        <input value={host} onChange={(event) => setHost(event.target.value)} placeholder="192.168.88.10" />
-      </label>
-      <div className="station-player-controls">
-        <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => void act('camera-host', { host }, 'Camera host saved.')}>Save camera host</button>
-        <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void act('camera-home')}>Home</button>
-        <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void act('tracking-on')}>Track</button>
-        <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void act('tracking-off')}>Stop tracking</button>
-      </div>
-      <div className="station-player-controls">
-        {[1, 2, 3, 4, 5, 6, 7, 8].map((preset) =>
-          <button key={preset} className="btn btn-ghost btn-sm" disabled={busy}
-            aria-label={`Recall preset ${preset}`} onClick={() => void act('camera-preset', { preset })}>{preset}</button>)}
-      </div>
-      <XboxControllerGuide />
-      <div className="station-player-controls">
-        <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void act('obs-source', {}, 'Camera source available in the OBS program scene.')}>Add camera to OBS scene</button>
-        <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void act('open-companion')}>More BroadcastBuddy controls</button>
-      </div>
-      {notice && <p role="status">{notice}</p>}
-    </section>
-    <StationCapturePanel client={client} onCaptureStatus={setCapture} browseUrl={(id) => `/media/${encodeURIComponent(id)}?key=${key}`} />
+    <iframe ref={showFrame} className="obs-show-controls" src="/show-controls" title="BroadcastBuddy show controls" hidden={!showControls} />
+    <div className="obs-camera-controls" hidden={showControls}>
+      <section className="settings-group station-capture">
+        <label className="settings-field">
+          PTZ camera host
+          <input value={host} onChange={(event) => setHost(event.target.value)} placeholder="192.168.88.10" />
+        </label>
+        <div className="station-player-controls">
+          <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => void act('camera-host', { host }, 'Camera host saved.')}>Save camera host</button>
+          <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void act('camera-home')}>Home</button>
+          <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void act('tracking-on')}>Track</button>
+          <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void act('tracking-off')}>Stop tracking</button>
+        </div>
+        <div className="station-player-controls">
+          {[1, 2, 3, 4, 5, 6, 7, 8].map((preset) =>
+            <button key={preset} className="btn btn-ghost btn-sm" disabled={busy}
+              aria-label={`Recall preset ${preset}`} onClick={() => void act('camera-preset', { preset })}>{preset}</button>)}
+        </div>
+        <XboxControllerGuide />
+        <div className="station-player-controls">
+          <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void act('obs-source', {}, 'Camera source available in the OBS program scene.')}>Add camera to OBS scene</button>
+          <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void act('open-companion')}>More BroadcastBuddy controls</button>
+        </div>
+        {notice && <p role="status">{notice}</p>}
+      </section>
+      <StationCapturePanel client={client} onCaptureStatus={setCapture} browseUrl={(id) => `/media/${encodeURIComponent(id)}?key=${key}`} />
+    </div>
   </main>
 }
 

@@ -50,6 +50,9 @@ const jobs = new Map<string, CaptureJob>()
 let queued = 0
 let recordingRevision = 0
 let captureDecode: 'cuda' | 'software' = 'cuda'
+let checkCameraReader: ((rtspUrl: string) => Promise<string | undefined>) | undefined
+let checkingCameraReader = false
+let feedNotice: string | undefined
 
 const captureRoot = (): string => path.join(config.folder, 'BroadcastBuddy Capture')
 const jobPath = (id: string): string => path.join(captureRoot(), 'Flip Books', id)
@@ -99,7 +102,7 @@ function retryFeed(): void {
   updatePhotoCapture()
   restart = setTimeout(() => {
     restart = null
-    startFeed()
+    void startFeed()
   }, 2_000)
 }
 
@@ -108,8 +111,32 @@ function freeBytes(): number {
   return space.bavail * space.bsize
 }
 
-function startFeed(): void {
-  if (child || !config.enabled) return
+async function startFeed(): Promise<void> {
+  if (child || !config.enabled || checkingCameraReader) return
+  if (checkCameraReader) {
+    const pending = config
+    checkingCameraReader = true
+    try {
+      const notice = await checkCameraReader(pending.rtspUrl)
+      if (config !== pending || !pending.enabled) return
+      feedNotice = notice
+      if (notice) {
+        retryFeed()
+        return
+      }
+    } catch (error) {
+      if (config === pending && pending.enabled) {
+        const notice = 'OBS could not verify that the Tail 2 has one reader. Retrying.'
+        if (feedNotice !== notice) log.warn(errorMessage(error))
+        feedNotice = notice
+        retryFeed()
+      }
+      return
+    } finally {
+      checkingCameraReader = false
+      if (config !== pending) void startFeed()
+    }
+  }
   try {
     const binary = findFfmpeg()
     try {
@@ -341,7 +368,8 @@ function loadJobs(): void {
   }
 }
 
-export function initStationCapture(): void {
+export function initStationCapture(verifyReader?: typeof checkCameraReader): void {
+  checkCameraReader = verifyReader
   config = { ...DEFAULT_STATION_CAPTURE, ...settings.get('stationCapture') }
   if (!config.folder) return
   try {
@@ -354,11 +382,12 @@ export function initStationCapture(): void {
   } catch (error) {
     log.warn(`Could not open capture folder: ${errorMessage(error)}`)
   }
-  startFeed()
+  void startFeed()
 }
 
 export function stopStationCapture(): void {
   config.enabled = false
+  feedNotice = undefined
   stopFeed()
 }
 
@@ -377,6 +406,7 @@ export function configureStationCapture(next: StationCaptureSettings): void {
   }
   settings.set('stationCapture', { ...next, folder, rtspUrl: parsed.toString() })
   config = { ...next, folder, rtspUrl: parsed.toString() }
+  feedNotice = undefined
   captureDecode = 'cuda'
   jobs.clear()
   if (folder) loadJobs()
@@ -384,7 +414,7 @@ export function configureStationCapture(next: StationCaptureSettings): void {
   // The old process's close handler schedules the new process after graceful shutdown.
   if (!child) {
     feed = 'off'
-    startFeed()
+    void startFeed()
   }
   void reconcileObsRecording()
 }
@@ -485,6 +515,7 @@ function clearRecordingMarker(): void {
 export function getStationCaptureStatus(): StationCaptureStatus {
   return {
     feed,
+    feedNotice,
     photoCapture,
     recording: captureWindow !== null,
     directory: config.folder ? captureRoot() : '',

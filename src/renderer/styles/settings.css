@@ -249,6 +249,22 @@
 .obs-plugin-header p[data-capture="saving"] { color: #59d98e; }
 .obs-plugin-header p[data-capture="interrupted"],
 .obs-plugin-header p[data-capture="low-storage"] { color: #ff9696; }
+
+.obs-dock-views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.obs-dock-views button { color: #b4bfd8; }
+.obs-dock-views button[aria-pressed="true"] { color: var(--text-primary); box-shadow: inset 0 -2px var(--accent-hover); }
+.obs-dock-views button:focus-visible { outline: 2px solid var(--accent-hover); }
+.obs-dock-alert { color: #ff9696; }
+.obs-camera-controls:not([hidden]) { display: flex; flex-direction: column; gap: 20px; }
+.obs-show-controls:not([hidden]) { display: block; width: 100%; height: calc(100dvh - 112px); border: 0; }
+
 .obs-controller-guide {
   border-block: 1px solid var(--border);
 }

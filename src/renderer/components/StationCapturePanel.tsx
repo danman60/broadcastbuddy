@@ -186,6 +186,7 @@ export function StationCapturePanel({
           onClick={() => void act(() => client.stationConfigure(config), 'Capture settings saved.')}>Apply capture settings</button>
       </fieldset>
       {onCaptureStatus ? <p>Photos saved from this dock go in Photos inside the capture folder.</p> : <p role="status">{status ? photoCaptureLabel[status.photoCapture] : 'Reading capture status…'}</p>}
+      {status?.feedNotice && <p role="status">{status.feedNotice}</p>}
       <p>Add an OBS Media Source for <code>udp://127.0.0.1:{config.udpPort}</code> with input format <code>mpegts</code>.
         Start and stop the show recording in OBS or BroadcastBuddy. The OBS dock shows when 4K is saving.
         Open the finished flip book here after the recording ends. Use OBS for show audio.
