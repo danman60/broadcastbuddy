@@ -29,6 +29,7 @@ export function captureArguments(
   return [...args,
     '-map', '0:v:0', '-vf', `fps=30,${scale}`,
     '-c:v', 'h264_nvenc', '-preset', 'p1', '-tune', 'ull', '-g', '30', '-b:v', '8M',
+    '-map', '0:a:0?', '-c:a', 'aac', '-b:a', '160k', '-ar', '48000',
     '-f', 'mpegts', `udp://127.0.0.1:${udpPort}?pkt_size=1316`,
   ]
 }
