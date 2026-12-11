@@ -27,7 +27,7 @@ import * as autoDirector from './services/autoDirector'
 import { initStationCapture, stopStationCapture, getStationCaptureStatus, onObsRecordState, reconcileObsRecording, markRecordingInterrupted, setOnPhotoCaptureChanged } from './services/stationCapture'
 import { registerStationCaptureIpc, registerStationMediaScheme } from './stationCaptureIpc'
 
-import { checkObsCameraReader, obsPluginSession, startObsPluginDock, stopObsPluginDock } from './obsPluginDock'
+import { resolveObsCameraRoute, obsPluginSession, startObsPluginDock, stopObsPluginDock } from './obsPluginDock'
 
 const logger = createLogger('main')
 let pluginSession = obsPluginSession(process.argv)
@@ -201,7 +201,7 @@ app.whenReady().then(() => {
   obsConnection.onDisconnected(markRecordingInterrupted)
   setOnPhotoCaptureChanged(wsHub.broadcastState)
   initStationCapture(pluginOwnsLifecycle
-    ? (rtspUrl) => checkObsCameraReader(rtspUrl, pluginSession?.obsPort ?? 0)
+    ? (config) => resolveObsCameraRoute(config, pluginSession?.obsPort ?? 0)
     : undefined)
 
   // 4. Create window

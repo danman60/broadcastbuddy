@@ -23,6 +23,9 @@ struct QCef {
   virtual QCefWidget *create_widget(QWidget *, const std::string &, QCefCookieManager *) = 0;
 };
 
+bool registerPacedTail2();
+void unregisterPacedTail2();
+
 namespace {
 constexpr int finished_loading = 26;
 constexpr int frontend_exit = 17;
@@ -32,6 +35,7 @@ HMODULE plugin_module;
 UINT_PTR timer;
 QCef *browser_panel;
 bool dock_added;
+bool paced_source_registered;
 HANDLE readiness_pipe = INVALID_HANDLE_VALUE;
 HANDLE companion_process;
 std::wstring pipe_name;
@@ -287,6 +291,8 @@ __declspec(dllexport) bool obs_module_load()
   const auto add_event = symbol<EventRegistration>(L"obs-frontend-api.dll", "obs_frontend_add_event_callback");
   const auto add_tools = symbol<AddTools>(L"obs-frontend-api.dll", "obs_frontend_add_tools_menu_item");
   if (!add_event || !add_tools) return false;
+  paced_source_registered = registerPacedTail2();
+  if (!paced_source_registered) log("Paced Tail 2 input is unavailable.");
   add_event(on_event, nullptr);
   add_tools("Start BroadcastBuddy dock", start, nullptr);
   return true;
@@ -301,5 +307,6 @@ __declspec(dllexport) void obs_module_unload()
   companion_process = nullptr;
   if (const auto remove = symbol<EventRegistration>(L"obs-frontend-api.dll", "obs_frontend_remove_event_callback"))
     remove(on_event, nullptr);
+  if (paced_source_registered) unregisterPacedTail2();
 }
 }

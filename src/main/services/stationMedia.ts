@@ -6,11 +6,19 @@ export interface FrameIndex {
   ticks: number[]
 }
 
+export type PreviewRelay = 'udp' | 'paced' | 'both'
+
+export const PACED_SOURCE_KIND = 'bb_direct_frame_trial'
+const VIDEO_RELAY = 'tcp://127.0.0.1:29761?tcp_nodelay=1'
+const AUDIO_RELAY = 'tcp://127.0.0.1:29762?tcp_nodelay=1'
+
 export function captureArguments(
   rtspUrl: string,
   udpPort: number,
   archive: { pieces: string; list: string } | undefined,
   decode: 'cuda' | 'software',
+  preview: PreviewRelay = 'udp',
+  cameraAudio = true,
 ): string[] {
   const cuda = decode === 'cuda'
   const args = [
@@ -18,11 +26,22 @@ export function captureArguments(
     '-rtsp_transport', 'tcp', '-timeout', '5000000',
   ]
   if (cuda) args.push('-hwaccel', 'cuda', '-hwaccel_output_format', 'cuda')
+  if (preview !== 'udp') args.push('-flags', 'low_delay')
   args.push('-i', rtspUrl)
   if (archive) args.push(
     '-map', '0:v:0', '-c:v', 'copy', '-f', 'segment', '-segment_time', '10',
     '-reset_timestamps', '1', '-segment_list_type', 'csv', '-segment_list', archive.list, archive.pieces,
   )
+  if (preview !== 'udp') {
+    const pacedScale = cuda
+      ? 'scale_cuda=1920:1080:format=nv12,hwdownload,format=nv12'
+      : 'scale=1920:1080,format=nv12'
+    args.push('-map', '0:v:0', '-vf', `fps=60,${pacedScale}`,
+      '-c:v', 'rawvideo', '-threads:v', '1', '-an', '-flush_packets', '1', '-f', 'rawvideo', VIDEO_RELAY)
+    if (cameraAudio) args.push('-map', '0:a:0', '-vn', '-c:a', 'pcm_s16le', '-ar', '48000', '-ac', '2',
+      '-flush_packets', '1', '-f', 's16le', AUDIO_RELAY)
+  }
+  if (preview === 'paced') return args
   const scale = cuda
     ? 'scale_cuda=1920:1080:format=nv12:interp_algo=bicubic'
     : 'scale=1920:1080,format=yuv420p'

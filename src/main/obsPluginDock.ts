@@ -8,10 +8,11 @@ import { Readable } from 'stream'
 import { createConnection } from 'net'
 import { pipeline } from 'stream/promises'
 import { setTimeout as delay } from 'timers/promises'
-import { DEFAULT_STATION_CAPTURE } from '../shared/stationCapture'
+import { DEFAULT_STATION_CAPTURE, type StationCaptureSettings } from '../shared/stationCapture'
 import { IPC } from '../shared/types'
 import { createLogger } from './logger'
-import { getStationCaptureStatus, configureStationCapture, retryBook, saveFrame } from './services/stationCapture'
+import { getStationCaptureStatus, configureStationCapture, refreshStationPreview, retryBook, saveFrame, type StationFeedRoute } from './services/stationCapture'
+import { PACED_SOURCE_KIND } from './services/stationMedia'
 import { goHomeViaCamera, recallCameraPreset, resetCameraConnection, setCameraAutoMode } from './services/cameraDirector'
 import { chooseCaptureFolder, openCaptureFolder, serveBrowseCopy } from './stationCaptureIpc'
 import * as obs from './services/obsConnection'
@@ -20,6 +21,9 @@ import { buildDockHTML } from './services/dockPage'
 
 const log = createLogger('obsPluginDock')
 const inputName = 'BroadcastBuddy Tail 2'
+const pacedInputName = 'BroadcastBuddy Paced Tail 2'
+type ObsInput = { inputName: string; inputKind: string }
+type MediaSettings = { input?: string; is_local_file?: boolean; close_when_inactive?: boolean; restart_on_activate?: boolean }
 let server: Server | null = null
 let currentSession: ObsPluginSession | undefined
 let openCompanion: () => void
@@ -67,26 +71,23 @@ function rtspInputAddress(input: unknown): string | undefined {
   } catch { /* OBS may have an empty or non-URL input. */ }
 }
 
-export async function checkObsCameraReader(rtspUrl: string, obsPort: number): Promise<string | undefined> {
-  if (!obs.isConnectedTo('127.0.0.1', obsPort)) return 'Waiting for OBS before opening the Tail 2 feed.'
-  const address = rtspInputAddress(rtspUrl)
-  if (!address) return
-  const { inputs } = await obs.sendRequest('GetInputList', { inputKind: 'ffmpeg_source' }) as {
-    inputs: Array<{ inputName: string }>
-  }
-  const sources = await Promise.all(inputs.map(async ({ inputName }) => {
+export async function resolveObsCameraRoute(config: StationCaptureSettings, obsPort: number): Promise<StationFeedRoute> {
+  if (!obs.isConnectedTo('127.0.0.1', obsPort)) return { notice: 'Waiting for OBS before opening the Tail 2 feed.' }
+  const address = rtspInputAddress(config.rtspUrl)
+  const { inputs } = await obs.sendRequest('GetInputList') as { inputs: ObsInput[] }
+  const sources = await Promise.all(inputs.filter(({ inputKind }) => inputKind === 'ffmpeg_source').map(async ({ inputName }) => {
     const { inputSettings } = await obs.sendRequest('GetInputSettings', { inputName }) as {
-      inputSettings: { input?: string; is_local_file?: boolean; close_when_inactive?: boolean; restart_on_activate?: boolean }
+      inputSettings: MediaSettings
     }
     return { inputName, inputSettings }
   }))
   for (const { inputName, inputSettings } of sources) {
-    if (inputSettings.is_local_file || rtspInputAddress(inputSettings.input) !== address) continue
+    if (!address || inputSettings.is_local_file || rtspInputAddress(inputSettings.input) !== address) continue
     const active = await obs.sendRequest('GetSourceActive', { sourceName: inputName }) as {
       videoActive: boolean; videoShowing: boolean
     }
     if (active.videoActive || active.videoShowing) {
-      return `The direct camera source “${inputName}” is visible in OBS. Switch to BroadcastBuddy Tail 2.`
+      return { notice: `The direct camera source “${inputName}” is visible in OBS. Switch to BroadcastBuddy Tail 2.` }
     }
     if (!inputSettings.close_when_inactive || !inputSettings.restart_on_activate) {
       await obs.sendRequest('SetInputSettings', {
@@ -97,16 +98,23 @@ export async function checkObsCameraReader(rtspUrl: string, obsPort: number): Pr
     const readState = async () => (await obs.sendRequest('GetMediaInputStatus', { inputName }) as { mediaState: string }).mediaState
     if (inactiveStates.has(await readState())) continue
     const beforeStop = await obs.sendRequest('GetSourceActive', { sourceName: inputName }) as typeof active
-    if (beforeStop.videoActive || beforeStop.videoShowing) return `The direct camera source “${inputName}” is visible in OBS. Switch to BroadcastBuddy Tail 2.`
+    if (beforeStop.videoActive || beforeStop.videoShowing) {
+      return { notice: `The direct camera source “${inputName}” is visible in OBS. Switch to BroadcastBuddy Tail 2.` }
+    }
     await obs.sendRequest('TriggerMediaInputAction', { inputName, mediaAction: 'OBS_WEBSOCKET_MEDIA_INPUT_ACTION_STOP' })
     let stopped = false
     for (let attempt = 0; attempt < 8; attempt++) {
       await delay(125)
       if (inactiveStates.has(await readState())) { stopped = true; break }
     }
-    if (!stopped) return `Waiting for OBS to release the direct camera source “${inputName}”.`
+    if (!stopped) return { notice: `Waiting for OBS to release the direct camera source “${inputName}”.` }
     log.info(`Stopped inactive duplicate Tail 2 source: ${inputName}`)
   }
+  const paced = inputs.some(({ inputKind }) => inputKind === PACED_SOURCE_KIND)
+  if (!paced) return { relay: 'udp' }
+  const legacy = sources.some(({ inputSettings }) => !inputSettings.is_local_file &&
+    inputSettings.input === `udp://127.0.0.1:${config.udpPort}`)
+  return { relay: legacy ? 'both' : 'paced' }
 }
 
 async function addCameraSource(): Promise<void> {
@@ -125,8 +133,31 @@ async function addCameraSource(): Promise<void> {
     buffering_mb: 0,
     restart_on_activate: false,
   }
-  const inputs = await obs.sendRequest('GetInputList') as { inputs?: Array<{ inputName: string }> }
-  if (!inputs.inputs?.some((input) => input.inputName === inputName)) {
+  const [scene, inventory] = await Promise.all([
+    obs.sendRequest('GetSceneItemList', { sceneName }), obs.sendRequest('GetInputList'),
+  ]) as [{ sceneItems: Array<{ sourceName: string }> }, { inputs: ObsInput[] }]
+  const paced = inventory.inputs.find(({ inputKind }) => inputKind === PACED_SOURCE_KIND)
+  if (scene.sceneItems.some(({ sourceName }) => sourceName === paced?.inputName)) return
+  const legacyInScene = scene.sceneItems.some(({ sourceName }) => sourceName === inputName)
+  if (paced && !legacyInScene) {
+    await obs.sendRequest('CreateSceneItem', { sceneName, sourceName: paced.inputName, sceneItemEnabled: true })
+    return
+  }
+  const { inputKinds } = await obs.sendRequest('GetInputKindList', { unversioned: true }) as { inputKinds: string[] }
+  if (!legacyInScene && inputKinds.includes(PACED_SOURCE_KIND)) {
+    const [recording, streaming] = await Promise.all([
+      obs.sendRequest('GetRecordStatus'), obs.sendRequest('GetStreamStatus'),
+    ]) as [{ outputActive?: boolean }, { outputActive?: boolean }]
+    if (recording.outputActive !== false || streaming.outputActive !== false) {
+      throw new Error('Stop OBS streaming and recording before adding the paced camera.')
+    }
+    await obs.sendRequest('CreateInput', {
+      sceneName, inputName: pacedInputName, inputKind: PACED_SOURCE_KIND, inputSettings: {}, sceneItemEnabled: true,
+    })
+    refreshStationPreview()
+    return
+  }
+  if (!inventory.inputs.some((input) => input.inputName === inputName)) {
     await obs.sendRequest('CreateInput', { sceneName, inputName, inputKind: 'ffmpeg_source', inputSettings, sceneItemEnabled: true })
     return
   }
@@ -134,10 +165,7 @@ async function addCameraSource(): Promise<void> {
   if (existing.inputKind !== 'ffmpeg_source' || existing.inputSettings.input !== inputSettings.input) {
     throw new Error('An OBS source with that name already exists. Edit its Media Source URL in OBS.')
   }
-  const result = await obs.sendRequest('GetSceneItemList', { sceneName }) as { sceneItems?: Array<{ sourceName: string }> }
-  if (!result.sceneItems?.some((item) => item.sourceName === inputName)) {
-    await obs.sendRequest('CreateSceneItem', { sceneName, sourceName: inputName, sceneItemEnabled: true })
-  }
+  if (!legacyInScene) await obs.sendRequest('CreateSceneItem', { sceneName, sourceName: inputName, sceneItemEnabled: true })
 }
 
 export function startObsPluginDock(session: ObsPluginSession, showCompanion: () => void): void {

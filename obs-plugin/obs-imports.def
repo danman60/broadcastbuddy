@@ -1,0 +1,11 @@
+LIBRARY obs.dll
+EXPORTS
+obs_register_source_s
+obs_source_set_async_unbuffered
+obs_source_output_video
+obs_source_output_audio
+video_format_get_parameters
+os_gettime_ns
+  blog
+  obs_add_tick_callback
+  obs_remove_tick_callback

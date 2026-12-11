@@ -9,7 +9,7 @@ import { createLogger } from '../logger'
 import { DEFAULT_STATION_CAPTURE, type FlipBook, type PhotoCaptureIndicator, type StationCaptureSettings, type StationCaptureStatus } from '../../shared/stationCapture'
 import { findFfmpeg } from './audioTranscription'
 import { writeFileAtomic } from './fsAtomic'
-import { captureArguments, encodeBrowse, extractFrame, runFfmpeg, type FrameIndex } from './stationMedia'
+import { captureArguments, encodeBrowse, extractFrame, runFfmpeg, type FrameIndex, type PreviewRelay } from './stationMedia'
 import { isConnected, sendRequest, type RecordState } from './obsConnection'
 import * as settings from './settings'
 
@@ -21,6 +21,12 @@ const manifest = 'flip-book.json'
 const minimumFreeBytes = 10 * 1024 ** 3
 const activeManifest = 'recording-in-progress.json'
 const cudaFeedError = /CUDA_ERROR|hwaccel initiali[sz]ation|no device available for decoder|device does not support decoding|failed setup for format cuda|cannot load (?:nvcuda|libcuda|nvcuvid)|no decoder surfaces left|scale_cuda|impossible to convert between the formats|unrecognized hwaccel/i
+const missingCameraAudio = /Stream map ['"]?0:a:0['"]? matches no streams/i
+
+export interface StationFeedRoute {
+  relay?: PreviewRelay
+  notice?: string
+}
 
 interface CaptureJob extends FlipBook {
   stoppedAt: number
@@ -50,8 +56,10 @@ const jobs = new Map<string, CaptureJob>()
 let queued = 0
 let recordingRevision = 0
 let captureDecode: 'cuda' | 'software' = 'cuda'
-let checkCameraReader: ((rtspUrl: string) => Promise<string | undefined>) | undefined
+let cameraAudio = true
+let resolveFeedRoute: ((config: StationCaptureSettings) => Promise<StationFeedRoute>) | undefined
 let checkingCameraReader = false
+let feedRouteRevision = 0
 let feedNotice: string | undefined
 
 const captureRoot = (): string => path.join(config.folder, 'BroadcastBuddy Capture')
@@ -113,19 +121,22 @@ function freeBytes(): number {
 
 async function startFeed(): Promise<void> {
   if (child || !config.enabled || checkingCameraReader) return
-  if (checkCameraReader) {
+  let relay: PreviewRelay = 'udp'
+  if (resolveFeedRoute) {
     const pending = config
+    const routeRevision = feedRouteRevision
     checkingCameraReader = true
     try {
-      const notice = await checkCameraReader(pending.rtspUrl)
-      if (config !== pending || !pending.enabled) return
-      feedNotice = notice
-      if (notice) {
+      const route = await resolveFeedRoute(pending)
+      if (config !== pending || !pending.enabled || routeRevision !== feedRouteRevision) return
+      feedNotice = route.notice
+      if (route.notice) {
         retryFeed()
         return
       }
+      relay = route.relay ?? 'udp'
     } catch (error) {
-      if (config === pending && pending.enabled) {
+      if (config === pending && pending.enabled && routeRevision === feedRouteRevision) {
         const notice = 'OBS could not verify that the Tail 2 has one reader. Retrying.'
         if (feedNotice !== notice) log.warn(errorMessage(error))
         feedNotice = notice
@@ -134,7 +145,7 @@ async function startFeed(): Promise<void> {
       return
     } finally {
       checkingCameraReader = false
-      if (config !== pending) void startFeed()
+      if (config !== pending || routeRevision !== feedRouteRevision) void startFeed()
     }
   }
   try {
@@ -152,7 +163,7 @@ async function startFeed(): Promise<void> {
     else log.warn('Capture disk is below its reserve. Continuing the OBS feed without writing camera segments.')
     const launchConfig = config
     const decode = captureDecode
-    const process = spawn(binary, captureArguments(config.rtspUrl, config.udpPort, archive, decode),
+    const process = spawn(binary, captureArguments(config.rtspUrl, config.udpPort, archive, decode, relay, cameraAudio),
       { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] })
     log.info(`Starting Tail 2 feed with ${decode === 'cuda' ? 'CUDA' : 'software'} decoding and scaling`)
     child = process
@@ -163,6 +174,7 @@ async function startFeed(): Promise<void> {
     updatePhotoCapture()
     let errors = ''
     let cudaFailed = false
+    let audioMissing = false
     let pending = ''
     process.stdin.on('error', () => {})
     process.stdout.on('data', (chunk: Buffer) => {
@@ -170,12 +182,14 @@ async function startFeed(): Promise<void> {
       pending = lines.pop() ?? ''
       if (process === child && lines.some((line) => /^frame=\s*[1-9]/.test(line))) {
         feed = archiveRunning ? 'live' : 'low-storage'
+        if (relay !== 'udp' && !cameraAudio) feedNotice = 'Camera audio unavailable. Check the Tail 2 audio settings.'
         updatePhotoCapture()
       }
     })
     process.stderr.on('data', (chunk: Buffer) => {
       const message = errors + chunk.toString()
       if (decode === 'cuda' && cudaFeedError.test(message)) cudaFailed = true
+      if (relay !== 'udp' && cameraAudio && missingCameraAudio.test(message)) audioMissing = true
       errors = message.slice(-1200)
     })
     process.once('error', (error) => { errors = error.message })
@@ -190,6 +204,10 @@ async function startFeed(): Promise<void> {
         if (code && cudaFailed && config === launchConfig) {
           captureDecode = 'software'
           log.warn('CUDA camera feed failed. Retrying with software decoding and scaling.')
+        }
+        if (code && audioMissing && config === launchConfig) {
+          cameraAudio = false
+          log.warn('Camera reported no audio track. Retrying the video feed.')
         }
         retryFeed()
       } else {
@@ -368,8 +386,8 @@ function loadJobs(): void {
   }
 }
 
-export function initStationCapture(verifyReader?: typeof checkCameraReader): void {
-  checkCameraReader = verifyReader
+export function initStationCapture(resolveRoute?: typeof resolveFeedRoute): void {
+  resolveFeedRoute = resolveRoute
   config = { ...DEFAULT_STATION_CAPTURE, ...settings.get('stationCapture') }
   if (!config.folder) return
   try {
@@ -383,6 +401,12 @@ export function initStationCapture(verifyReader?: typeof checkCameraReader): voi
     log.warn(`Could not open capture folder: ${errorMessage(error)}`)
   }
   void startFeed()
+}
+
+export function refreshStationPreview(): void {
+  feedRouteRevision++
+  if (child) stopFeed()
+  else void startFeed()
 }
 
 export function stopStationCapture(): void {
@@ -408,6 +432,7 @@ export function configureStationCapture(next: StationCaptureSettings): void {
   config = { ...next, folder, rtspUrl: parsed.toString() }
   feedNotice = undefined
   captureDecode = 'cuda'
+  cameraAudio = true
   jobs.clear()
   if (folder) loadJobs()
   stopFeed()

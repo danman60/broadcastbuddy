@@ -5,7 +5,7 @@
 - One OBSBOT Tail 2 running firmware 7.2.14.1. The wired USB network adapter carries RTSP over TCP. The rehearsal used HEVC Main, 3840×2160 at 60 fps and a camera setting of 121 Mbps.
 - One FFmpeg process opens the camera. It copies the 4K video into 10-second MKV pieces and decodes the same input on CUDA. Scale to 1920×1080, keep 60 fps in the local relay, and send NV12 to the native OBS input over loopback TCP. The camera audio uses its own local PCM relay. The show mic plugs into the Tail 2 mic input. The mic was disconnected for this rehearsal.
 - The native input uses a six-frame queue. It waits for five frames at startup and consumes two 60 fps frames per OBS tick. This keeps OBS at 1080p30 while absorbing uneven arrivals. OBS handles the H.264 1080p30 stream and recording.
-- The verified DART build runs in the **Recital Direct Frame Trial** scene in the 7 Attitudes collection. The original Sunday scene setup and destinations are still available. The canonical artifacts preserve the tested build and do not install it on another machine by themselves.
+- The paced source is built into the BroadcastBuddy OBS plugin. Open OBS normally and use the **Recital** scene in the 7 Attitudes collection on DART. The plugin starts its companion and uses the installed OBS source. The existing 11 AM and 2:30 PM opener scenes and show destinations are retained.
 
 ## Recording and photo export
 
@@ -22,9 +22,9 @@ DART verified on December 10, 2026. The private run lasted 100 seconds at 1080p3
 
 The retained implementation, OBS DLL, companion ASAR, launch helper, SHA-256 manifest and test logs are under `/mnt/sata/bulk/BroadcastBuddy/canonical-video-flipbook/`. The baseline ASAR is SHA-256 `d082d38267bd838f2624b448d0c46fce2b76a0bee677113dec05d7c39c1004c6`. The paced Windows x64 OBS DLL is SHA-256 `af8d9b678eab455b7590080c81595998ad648d782f743f26b7cca06e9627d8fc`.
 
-The DART launcher sets `BB_DIRECT_FRAME_TRIAL=1` for the OBS process and its companion. The native source type is `bb_direct_frame_trial`. The decoded-video relay uses TCP `127.0.0.1:29761` and the camera-audio relay uses TCP `127.0.0.1:29762`. Build the native source against the OBS Studio 33.0.3 libobs headers and the retained export list when a rebuild is required.
+The native source type remains `bb_direct_frame_trial` so saved source references survive the upgrade. The decoded-video relay uses TCP `127.0.0.1:29761` and the camera-audio relay uses TCP `127.0.0.1:29762`. Build the combined plugin against the OBS Studio 33.0.3 libobs headers. The saved rehearsal artifacts also include the original launcher and separate DLL for comparison and rollback.
 
-The controller-enabled companion is also retained as `direct-frame-controller-companion.asar`, SHA-256 `64e95cef0dc7c701e627c9383880031b2ec545081d1831578c6d62432a39a0cd`. Its renderer adds right-stick pan. Its capture and preload code match the baseline byte for byte.
+The original controller-enabled trial companion is retained as `direct-frame-controller-companion.asar`, SHA-256 `64e95cef0dc7c701e627c9383880031b2ec545081d1831578c6d62432a39a0cd`. The combined-plugin build and verification logs are under `/mnt/sata/bulk/BroadcastBuddy/built-in-paced-camera/`.
 
 ## CompSync Electron rehearsal
 
