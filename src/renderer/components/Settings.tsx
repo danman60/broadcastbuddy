@@ -659,7 +659,7 @@ export function Settings() {
                 Invert vertical tilt on the left stick
               </label>
               <p style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 4 }}>
-                Left stick pans and tilts. Right stick up/down zooms in/out. Start toggles Auto.
+                Both sticks pan. Left stick up/down tilts. Right stick up/down zooms in/out. Start toggles Auto.
                 A, B, X and Y recall presets 1–4.
               </p>
             </>

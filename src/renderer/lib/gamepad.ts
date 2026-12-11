@@ -14,8 +14,8 @@
  *   buttons: 0 A · 1 B · 2 X · 3 Y · 4 LB · 5 RB · 6 LT · 7 RT · 8 Back · 9 Start
  *            10 LS · 11 RS · 12 Up · 13 Down · 14 Left · 15 Right · 16 Guide
  *
- * Single camera: left stick pans and tilts, right stick Y zooms, Start toggles
- * Auto, and A/B/X/Y recall presets 1–4. Vertical tilt can be inverted.
+ * Single camera: both sticks pan, left stick Y tilts, and right stick Y zooms.
+ * Start toggles Auto, A/B/X/Y recall presets 1–4, and vertical tilt can be inverted.
  *
  * Dual camera mapping (both active):
  *   - LEFT stick  → camera 1 pan/tilt (tilt inverted: stick-up = tilt-up).
@@ -189,7 +189,7 @@ export class GamepadController {
   private aiEnabled = true
   private buttonMap: Record<string, string> = {}
   // Per-stick AI interlock latches (edge-triggered; reset when the stick centers).
-  private latched1 = false // LEFT stick has disabled Cam 1 AI since last centered
+  private latched1 = false // Camera 1 manual input has disabled its AI since last centered
   private latched2 = false // RIGHT stick has disabled Cam 2 AI since last centered
 
   constructor(
@@ -364,42 +364,42 @@ export class GamepadController {
     const lx = pad.axes[0] ?? 0
     const ly = pad.axes[1] ?? 0
     const lStick = applyDeadzoneExpo(lx, ly, this.cfg.deadzone, this.cfg.expo)
-    const yaw1 = lock === 'tilt' ? 0 : lStick.x * scale
     // The Tail 2 moved downward with positive pitch on the one-camera station.
     const tiltDirection = this.singlePtz && !this.cfg.invertVertical ? 1 : -1
     const pitch1 = lock === 'pan' ? 0 : tiltDirection * lStick.y * scale
 
-    // The right stick pans and tilts camera 2 only in the two-camera setup.
     const rx = pad.axes[2] ?? 0
     const ry = pad.axes[3] ?? 0
-    const rStick = applyDeadzoneExpo(rx, ry, this.cfg.deadzone, this.cfg.expo)
+    // In single-camera mode apply the right-stick deadzone separately to pan and zoom.
+    const rStick = applyDeadzoneExpo(rx, this.singlePtz ? 0 : ry, this.cfg.deadzone, this.cfg.expo)
+    const pan1 = this.singlePtz && Math.abs(rStick.x) > Math.abs(lStick.x) ? rStick.x : lStick.x
+    const yaw1 = lock === 'tilt' ? 0 : pan1 * scale
     const yaw2 = this.singlePtz || lock === 'tilt' ? 0 : rStick.x * scale
     const pitch2 = this.singlePtz || lock === 'pan' ? 0 : -rStick.y * scale
 
-    // ── Per-stick interlock: each stick disables ITS OWN camera's AI on first
-    // deflection (edge), and re-arms when that stick returns to center. ──
-    const left = yaw1 !== 0 || pitch1 !== 0
-    const right = yaw2 !== 0 || pitch2 !== 0
+    // Disable tracking on the camera receiving its first manual move.
+    const moving1 = yaw1 !== 0 || pitch1 !== 0
+    const moving2 = yaw2 !== 0 || pitch2 !== 0
 
-    if (left && !this.latched1) {
+    if (moving1 && !this.latched1) {
       this.latched1 = true
       rumble(pad, 80, 0.4, 0.7) // felt confirm: Cam 1 AI is now OFF (manual)
       void window.api.cameraSetAiEnableFor({ camera: 1, on: false })
       this.cb.onManualLatchedFor(1)
-    } else if (!left) {
+    } else if (!moving1) {
       this.latched1 = false
     }
-    if (right && !this.latched2) {
+    if (moving2 && !this.latched2) {
       this.latched2 = true
       rumble(pad, 80, 0.4, 0.7) // felt confirm: Cam 2 AI is now OFF (manual)
       void window.api.cameraSetAiEnableFor({ camera: 2, on: false })
       this.cb.onManualLatchedFor(2)
-    } else if (!right) {
+    } else if (!moving2) {
       this.latched2 = false
     }
 
     // ── Global UI latch: any deflection drives the panel's manual-latch indicator. ──
-    if ((left || right) && this.aiEnabled) {
+    if ((moving1 || moving2) && this.aiEnabled) {
       this.aiEnabled = false
       void window.api.cameraSetAiEnable({ on: false })
       this.cb.onManualLatched()

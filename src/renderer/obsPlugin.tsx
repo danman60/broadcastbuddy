@@ -47,7 +47,7 @@ function XboxControllerGuide() {
     </div>
     <dl>
       <dt>Left stick</dt><dd>Pan and tilt</dd>
-      <dt>Right stick</dt><dd>Up zooms in. Down zooms out.</dd>
+      <dt>Right stick</dt><dd>Left/right pan. Up zooms in. Down zooms out.</dd>
       <dt>Menu (Start)</dt><dd>Toggle Auto tracking</dd>
       <dt>Recall presets</dt>
       <dd>
