@@ -12,7 +12,7 @@ export const photoCaptureLabel = {
   interrupted: '4K photo writes interrupted',
 }
 
-function FlipBookPlayer({ book, client, browseUrl }: { book: FlipBook; client: StationCaptureClient; browseUrl: string }) {
+export function FlipBookPlayer({ book, client, browseUrl }: { book: FlipBook; client: StationCaptureClient; browseUrl: string }) {
   const video = useRef<HTMLVideoElement>(null)
   const seekTarget = useRef<number | null>(null)
   const [frame, setFrame] = useState(0)
@@ -108,36 +108,37 @@ function FlipBookPlayer({ book, client, browseUrl }: { book: FlipBook; client: S
   )
 }
 
-export function StationCapturePanel({
-  client = window.api,
-  onCaptureStatus,
-  browseUrl = (id: string) => `bb-flipbook://browse/${id}`,
-}: { client?: StationCaptureClient; browseUrl?: (id: string) => string; onCaptureStatus?: (value: StationCaptureStatus['photoCapture']) => void } = {}) {
+export function useStationCapture(client: StationCaptureClient) {
   const [config, setConfig] = useState(DEFAULT_STATION_CAPTURE)
   const [status, setStatus] = useState<StationCaptureStatus | null>(null)
-  const [selection, setSelection] = useState('')
+  const [statusError, setStatusError] = useState('')
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
-  const selected = status?.books.find(({ id }) => id === selection) ?? status?.books[0]
-  const writing = status?.recording || status?.books.some((book) => book.state === 'processing')
+  const writing = Boolean(status?.recording || status?.books.some((book) => book.state === 'processing'))
 
   useEffect(() => {
     let mounted = true
-    async function refresh(initial = false): Promise<void> {
+    let loadedConfig = false
+    let timer: ReturnType<typeof setTimeout>
+    async function refresh(): Promise<void> {
       try {
         const result = await client.stationStatus()
         if (!mounted) return
         setStatus(result.status)
-        onCaptureStatus?.(result.status.photoCapture)
-        if (initial && result.config) setConfig({ ...DEFAULT_STATION_CAPTURE, ...result.config })
+        setStatusError('')
+        if (!loadedConfig && result.config) {
+          setConfig({ ...DEFAULT_STATION_CAPTURE, ...result.config })
+          loadedConfig = true
+        }
       } catch (error) {
-        if (mounted && initial) setNotice((error as Error).message)
+        if (mounted) setStatusError((error as Error).message)
+      } finally {
+        if (mounted) timer = setTimeout(() => void refresh(), 1500)
       }
     }
-    void refresh(true)
-    const timer = setInterval(() => void refresh(), 1500)
-    return () => { mounted = false; clearInterval(timer) }
-  }, [client, onCaptureStatus])
+    void refresh()
+    return () => { mounted = false; clearTimeout(timer) }
+  }, [client])
 
   async function act(action: () => Promise<unknown>, success = ''): Promise<void> {
     setBusy(true)
@@ -145,7 +146,6 @@ export function StationCapturePanel({
     try {
       await action()
       setNotice(success)
-      setStatus((await client.stationStatus()).status)
     } catch (error) {
       setNotice((error as Error).message)
     } finally {
@@ -153,39 +153,61 @@ export function StationCapturePanel({
     }
   }
 
+  return { config, setConfig, status, statusError, busy, writing, notice, act }
+}
+
+export function StationCaptureSettingsFields({ client, capture }: {
+  client: StationCaptureClient
+  capture: ReturnType<typeof useStationCapture>
+}) {
+  const { config, setConfig, status, statusError, busy, writing, act } = capture
+  return (
+    <fieldset disabled={busy || writing || !status || Boolean(statusError)}>
+      <label className="checkbox-row">
+        <input type="checkbox" checked={config.enabled}
+          onChange={(event) => setConfig({ ...config, enabled: event.target.checked })} />
+        Enable 4K60 capture and OBS feed
+      </label>
+      <label className="settings-field">
+        Camera RTSP URL
+        <input type="password" autoComplete="off" value={config.rtspUrl}
+          onChange={(event) => setConfig({ ...config, rtspUrl: event.target.value })} />
+      </label>
+      <label className="settings-field">
+        OBS feed port
+        <input type="number" min={1024} max={65535} value={config.udpPort}
+          onChange={(event) => setConfig({ ...config, udpPort: Number(event.target.value) })} />
+      </label>
+      <div className="station-folder">
+        <label className="settings-field">
+          Capture folder
+          <input readOnly value={config.folder} />
+        </label>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => void act(async () => {
+          const folder = await client.stationChooseFolder()
+          if (folder) setConfig((current) => ({ ...current, folder }))
+        })}>Choose folder</button>
+      </div>
+      <button type="button" className="btn btn-primary btn-sm"
+        onClick={() => void act(() => client.stationConfigure(config), 'Capture settings saved.')}>Apply capture settings</button>
+    </fieldset>
+  )
+}
+
+export function StationCapturePanel({
+  client = window.api,
+  browseUrl = (id: string) => `bb-flipbook://browse/${id}`,
+}: { client?: StationCaptureClient; browseUrl?: (id: string) => string } = {}) {
+  const capture = useStationCapture(client)
+  const { config, status, statusError, busy, notice, act } = capture
+  const [selection, setSelection] = useState('')
+  const selected = status?.books.find(({ id }) => id === selection) ?? status?.books[0]
+
   return (
     <section className="settings-group station-capture">
       <h3 className="settings-group-title">Tail 2 capture &amp; flip books</h3>
-      <fieldset disabled={busy || Boolean(writing)}>
-        <label className="checkbox-row">
-          <input type="checkbox" checked={config.enabled}
-            onChange={(event) => setConfig({ ...config, enabled: event.target.checked })} />
-          Enable 4K60 capture and OBS feed
-        </label>
-        <label className="settings-field">
-          Camera RTSP URL
-          <input type="password" autoComplete="off" value={config.rtspUrl}
-            onChange={(event) => setConfig({ ...config, rtspUrl: event.target.value })} />
-        </label>
-        <label className="settings-field">
-          OBS feed port
-          <input type="number" min={1024} max={65535} value={config.udpPort}
-            onChange={(event) => setConfig({ ...config, udpPort: Number(event.target.value) })} />
-        </label>
-        <div className="station-folder">
-          <label className="settings-field">
-            Capture folder
-            <input readOnly value={config.folder} />
-          </label>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void act(async () => {
-            const folder = await client.stationChooseFolder()
-            if (folder) setConfig((current) => ({ ...current, folder }))
-          })}>Choose folder</button>
-        </div>
-        <button type="button" className="btn btn-primary btn-sm"
-          onClick={() => void act(() => client.stationConfigure(config), 'Capture settings saved.')}>Apply capture settings</button>
-      </fieldset>
-      {onCaptureStatus ? <p>Photos saved from this dock go in Photos inside the capture folder.</p> : <p role="status">{status ? photoCaptureLabel[status.photoCapture] : 'Reading capture status…'}</p>}
+      <StationCaptureSettingsFields client={client} capture={capture} />
+      <p role="status">{statusError || (status ? photoCaptureLabel[status.photoCapture] : 'Reading capture status…')}</p>
       {status?.feedNotice && <p role="status">{status.feedNotice}</p>}
       <p>Add an OBS Media Source for <code>udp://127.0.0.1:{config.udpPort}</code> with input format <code>mpegts</code>.
         Start and stop the show recording in OBS or BroadcastBuddy. The OBS dock shows when 4K is saving.
