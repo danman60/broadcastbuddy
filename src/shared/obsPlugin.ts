@@ -1,5 +1,12 @@
 import type { StationCaptureSettings, StationCaptureStatus } from './stationCapture'
 
+export interface CameraBatteryStatus {
+  percent: number
+  temperatureC?: number
+  externalPower?: boolean
+  charging?: boolean
+}
+
 export interface StationCaptureClient {
   stationStatus(): Promise<{ config?: StationCaptureSettings; status: StationCaptureStatus }>
   stationConfigure(config: StationCaptureSettings): Promise<void>

@@ -28,6 +28,7 @@ import * as os from 'os'
 import { createLogger } from '../logger'
 import * as settings from './settings'
 import type { AppSettings } from '../../shared/types'
+import type { CameraBatteryStatus } from '../../shared/obsPlugin'
 
 const logger = createLogger('camera')
 
@@ -211,6 +212,51 @@ function resolvePortForHost(host: string, s: AppSettings = settings.getAll()): n
     return typeof p2 === 'number' && Number.isFinite(p2) && p2 > 0 ? p2 : 80
   }
   return resolvePort(s)
+}
+
+interface Tail2BatteryTelemetry {
+  capacity?: unknown
+  temperature?: unknown
+  charging?: unknown
+  adapter_plugged?: unknown
+  online?: unknown
+}
+
+export async function readTail2Battery(): Promise<CameraBatteryStatus | null> {
+  const configured = settings.getAll()
+  const host = resolveProgramCameraHost(configured)
+  if (!host || !/^[a-z0-9][a-z0-9.-]{0,252}$/i.test(host)) return null
+
+  try {
+    const port = resolvePort(configured)
+    const response = await fetch(`http://${host}:${port}/camera/test/status`, {
+      redirect: 'error',
+      signal: AbortSignal.timeout(2_000),
+    })
+    if (!response.ok) return null
+    const body = await response.json() as { status?: {
+      device?: { battery_status?: Tail2BatteryTelemetry }
+      sync_push?: { dev_status?: {
+        battery_status?: Tail2BatteryTelemetry
+        connections?: { isBatteryOnline?: boolean }
+      } }
+    } } | null
+    const device = body?.status?.device?.battery_status
+    const live = body?.status?.sync_push?.dev_status
+    if (device?.online === false || live?.connections?.isBatteryOnline === false) return null
+    const battery = live?.battery_status
+    const percent = battery?.capacity ?? device?.capacity
+    if (typeof percent !== 'number' || !Number.isFinite(percent) || percent < 0 || percent > 100) return null
+    const temperature = battery?.temperature ?? device?.temperature
+    return {
+      percent: Math.round(percent),
+      temperatureC: typeof temperature === 'number' && Number.isFinite(temperature) ? Math.round(temperature) : undefined,
+      externalPower: typeof battery?.adapter_plugged === 'boolean' ? battery.adapter_plugged : undefined,
+      charging: typeof battery?.charging === 'boolean' ? battery.charging : undefined,
+    }
+  } catch {
+    return null
+  }
 }
 
 function resolveFramingMode(s: AppSettings = settings.getAll()): 'recital' | 'competition' {

@@ -14,7 +14,7 @@ import { defaultXboxMotionSpeeds, isXboxMotionSpeeds } from '../shared/xboxMotio
 import { createLogger } from './logger'
 import { getStationCaptureStatus, configureStationCapture, refreshStationPreview, retryBook, saveFrame, type StationFeedRoute } from './services/stationCapture'
 import { PACED_SOURCE_KIND } from './services/stationMedia'
-import { goHomeViaCamera, recallCameraPreset, resetCameraConnection, setCameraAutoMode } from './services/cameraDirector'
+import { goHomeViaCamera, readTail2Battery, recallCameraPreset, resetCameraConnection, setCameraAutoMode } from './services/cameraDirector'
 import { chooseCaptureFolder, openCaptureFolder, serveBrowseCopy } from './stationCaptureIpc'
 import * as obs from './services/obsConnection'
 import * as settings from './services/settings'
@@ -242,6 +242,7 @@ export function startObsPluginDock(session: ObsPluginSession, showCompanion: () 
       let result: unknown = null
       switch (req.params.action) {
         case 'status': result = { config: settings.get('stationCapture'), status: getStationCaptureStatus() }; break
+        case 'camera-battery': result = await readTail2Battery(); break
         case 'configure': configureStationCapture(config); break
         case 'choose-folder': result = await chooseCaptureFolder(); break
         case 'open-folder': await openCaptureFolder(); break

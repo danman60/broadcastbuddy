@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { createRoot } from 'react-dom/client'
-import type { StationCaptureClient } from '../shared/obsPlugin'
+import type { CameraBatteryStatus, StationCaptureClient } from '../shared/obsPlugin'
 import type { FlipBook, StationCaptureStatus } from '../shared/stationCapture'
 import { XBOX_MOTION_LIMITS, type XboxMotionSpeeds } from '../shared/xboxMotion'
 import {
@@ -71,13 +71,31 @@ const feedLabels: Record<StationCaptureStatus['feed'], string> = {
 function CaptureSummary({ status, error }: { status: StationCaptureStatus | null; error: string }) {
   const capture = error ? undefined : status?.photoCapture
   const hint = error || status?.feedNotice ||
-    (capture === 'saving' ? 'Flip book builds after recording stops.' : '')
+    (capture === 'saving' ? 'Build flipbooks after recording.' : '')
+  const [battery, setBattery] = useState<CameraBatteryStatus | null>()
+  useEffect(() => {
+    let mounted = true
+    let timer: ReturnType<typeof setTimeout>
+    async function refresh(): Promise<void> {
+      const result = await control<CameraBatteryStatus | null>('camera-battery').catch(() => null)
+      if (!mounted) return
+      setBattery(result)
+      timer = setTimeout(() => void refresh(), 10_000)
+    }
+    void refresh()
+    return () => { mounted = false; clearTimeout(timer) }
+  }, [])
+  const power = battery?.charging ? 'Charging' : battery?.externalPower === true ? 'Plugged in'
+    : battery?.externalPower === false ? 'On battery' : undefined
   return (
     <div className="dock-status" data-capture={capture} data-feed={error ? undefined : status?.feed}
       data-error={Boolean(error)} role="status">
       <div className="dock-status-copy">
         <div className="dock-feed">OBSBOT Tail 2 <span>{error ? 'Status unavailable' : status ? feedLabels[status.feed] : 'Connecting'}</span></div>
         <strong>{capture ? photoCaptureLabel[capture] : error ? '4K capture status unavailable' : 'Reading capture status…'}</strong>
+        {battery === null && <p>Battery unavailable</p>}
+        {battery && <p>{[`Battery ${battery.percent}%`, power,
+          battery.temperatureC === undefined ? undefined : `${battery.temperatureC}°C`].filter(Boolean).join(' · ')}</p>}
         {hint && <p>{hint}</p>}
       </div>
       <div className="dock-status-art" aria-hidden="true">
