@@ -30,6 +30,7 @@ export interface StationFeedRoute {
 
 interface CaptureJob extends FlipBook {
   stoppedAt: number
+  recordingArchive?: true
 }
 
 interface Segment {
@@ -42,10 +43,25 @@ interface Segment {
 let config = { ...DEFAULT_STATION_CAPTURE }
 let feed: StationCaptureStatus['feed'] = 'off'
 let child: ChildProcessWithoutNullStreams | null = null
-let archiveRunning = false
-let sampledFile = ''
-let sampledBytes = 0
-let lastArchiveWrite = 0
+let lowStorage = false
+let lastTransportAt = 0
+let captureFinalizing = 0
+const leadIn: Array<{ data: Buffer; at: number }> = []
+let leadInBytes = 0
+const maxLeadInBytes = 48 * 1024 ** 2
+const maxArchiveBacklog = 48 * 1024 ** 2
+let archive: RecordingArchive | undefined
+let archiveParts: RecordingArchive[] = []
+let archiveStartError: string | undefined
+let recordingPaused = false
+let captureNotice: string | undefined
+interface RecordingArchive {
+  stream: fs.WriteStream
+  closed: Promise<void>
+  firstAt?: number
+  lastAt?: number
+  error?: string
+}
 let photoCapture: PhotoCaptureIndicator = 'off'
 let onPhotoCaptureChanged: (() => void) | undefined
 let spaceCheck: NodeJS.Timeout | null = null
@@ -67,6 +83,8 @@ const jobPath = (id: string): string => path.join(captureRoot(), 'Flip Books', i
 const sourcePath = (id: string): string => path.join(jobPath(id), 'source_4k60.mkv')
 const browsePath = (id: string): string => path.join(jobPath(id), 'browse_1080p60.mp4')
 const frameIndexPath = (id: string): string => path.join(jobPath(id), 'frame-index.json')
+const rawRecordingPath = (id: string): string => path.join(jobPath(id), 'camera_4k60.ts')
+const recordingPartName = (index: number): string => `camera_4k60-${String(index).padStart(6, '0')}.ts`
 
 function errorMessage(error: unknown): string {
   return (error instanceof Error ? error.message : String(error)).replace(/rtsp:\/\/[^\s]+/gi, '[camera URL]')
@@ -82,11 +100,12 @@ export function setOnPhotoCaptureChanged(callback: () => void): void {
 
 function updatePhotoCapture(): void {
   let next: PhotoCaptureIndicator = 'off'
-  if (feed === 'low-storage') next = 'low-storage'
-  else if (config.enabled && lastArchiveWrite && Date.now() - lastArchiveWrite < 5_000) {
-    next = captureWindow ? 'saving' : queued ? 'processing' : 'armed'
-  } else if (queued && !captureWindow) next = 'processing'
-  else if (captureWindow) next = 'interrupted'
+  if (lowStorage) next = 'low-storage'
+  else if (captureWindow && !recordingPaused) {
+    next = archive && !archive.error && (archive.stream.bytesWritten > 0 && Date.now() - (archive.lastAt ?? 0) < 5_000)
+      ? 'saving' : archive && !archive.error ? 'waiting' : 'interrupted'
+  } else if (queued) next = 'processing'
+  else if (config.enabled && lastTransportAt && Date.now() - lastTransportAt < 5_000) next = 'armed'
   else if (config.enabled) next = 'waiting'
   if (photoCapture !== next) {
     photoCapture = next
@@ -94,14 +113,73 @@ function updatePhotoCapture(): void {
   }
 }
 
-function sampleArchive(run: string): void {
-  const file = filesIn(run).filter((entry) => entry.isFile() && /^\d{9}\.mkv$/.test(entry.name))
-    .map((entry) => entry.name).sort().at(-1)
-  if (!file) return
-  const size = fs.statSync(path.join(run, file)).size
-  if (size > 0 && (file !== sampledFile || size > sampledBytes)) lastArchiveWrite = Date.now()
-  sampledFile = file
-  sampledBytes = size
+function interruptArchive(recording: RecordingArchive, message: string): void {
+  if (recording.error) return
+  recording.error = message
+  recording.stream.end()
+  log.warn(message)
+}
+
+function acceptTransport(data: Buffer): void {
+  const now = Date.now()
+  lastTransportAt = now
+  leadIn.push({ data, at: now })
+  leadInBytes += data.length
+  while (leadInBytes > maxLeadInBytes || (leadIn[0] && leadIn[0].at < now - 3_000)) {
+    leadInBytes -= leadIn.shift()!.data.length
+  }
+  if (!archive && captureWindow && !recordingPaused && !archiveStartError && !lowStorage) {
+    startArchive(captureWindow.id, false)
+  }
+  if (!archive || archive.error) return
+  if (archive.stream.writableLength > maxArchiveBacklog) {
+    interruptArchive(archive, 'The capture drive could not keep up. The OBS camera feed continued.')
+    updatePhotoCapture()
+    return
+  }
+  archive.firstAt ??= now
+  archive.lastAt = now
+  archive.stream.write(data)
+}
+
+function openRecordingArchive(id: string, withLeadIn: boolean): RecordingArchive {
+  fs.mkdirSync(jobPath(id), { recursive: true })
+  const file = path.join(jobPath(id), recordingPartName(archiveParts.length + 1))
+  const stream = fs.createWriteStream(file, { flags: 'wx' })
+  const recording: RecordingArchive = {
+    stream,
+    closed: new Promise((resolve) => stream.once('close', resolve)),
+  }
+  stream.on('error', (error) => {
+    recording.error ??= `Could not save the 4K original: ${errorMessage(error)}`
+    log.warn(recording.error)
+    updatePhotoCapture()
+  })
+  // A recording may begin between keyframes. Retain a short lead-in in RAM,
+  // and write it only once OBS has started recording.
+  if (withLeadIn && leadIn.length && Date.now() - lastTransportAt < 1_000) {
+    recording.firstAt = leadIn[0].at
+    recording.lastAt = lastTransportAt
+    for (const piece of leadIn) stream.write(piece.data)
+  }
+  return recording
+}
+
+function startArchive(id: string, withLeadIn: boolean): void {
+  try {
+    archive = openRecordingArchive(id, withLeadIn)
+    archiveParts.push(archive)
+  } catch (error) {
+    archiveStartError = errorMessage(error)
+    log.warn(archiveStartError)
+  }
+}
+
+function closeArchivePart(): void {
+  if (!archive) return
+  archive.stream.end()
+  archiveStartError ??= archive.error
+  archive = undefined
 }
 
 function retryFeed(): void {
@@ -152,24 +230,20 @@ async function startFeed(): Promise<void> {
     const binary = findFfmpeg()
     try {
       fs.mkdirSync(config.folder, { recursive: true })
-      archiveRunning = freeBytes() >= minimumFreeBytes
+      lowStorage = freeBytes() < minimumFreeBytes
     } catch (error) {
-      archiveRunning = false
+      lowStorage = true
       log.warn(`Capture folder is unavailable: ${errorMessage(error)}`)
     }
-    const run = path.join(captureRoot(), 'Camera Segments', randomUUID())
-    const archive = archiveRunning ? { pieces: path.join(run, '%09d.mkv'), list: path.join(run, 'segments.csv') } : undefined
-    if (archive) fs.mkdirSync(run, { recursive: true })
-    else log.warn('Capture disk is below its reserve. Continuing the OBS feed without writing camera segments.')
     const launchConfig = config
     const decode = captureDecode
-    const process = spawn(binary, captureArguments(config.rtspUrl, config.udpPort, archive, decode, relay, cameraAudio),
+    const process = spawn(binary, captureArguments(config.rtspUrl, config.udpPort, decode, relay, cameraAudio),
       { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] })
     log.info(`Starting Tail 2 feed with ${decode === 'cuda' ? 'CUDA' : 'software'} decoding and scaling`)
     child = process
-    sampledFile = ''
-    sampledBytes = 0
-    lastArchiveWrite = 0
+    lastTransportAt = 0
+    leadIn.length = 0
+    leadInBytes = 0
     feed = 'connecting'
     updatePhotoCapture()
     let errors = ''
@@ -177,17 +251,17 @@ async function startFeed(): Promise<void> {
     let audioMissing = false
     let pending = ''
     process.stdin.on('error', () => {})
-    process.stdout.on('data', (chunk: Buffer) => {
-      const lines = (pending + chunk.toString()).split('\n')
+    process.stdout.on('data', (chunk: Buffer) => { if (process === child) acceptTransport(chunk) })
+    process.stderr.on('data', (chunk: Buffer) => {
+      const text = chunk.toString()
+      const lines = (pending + text).split('\n')
       pending = lines.pop() ?? ''
       if (process === child && lines.some((line) => /^frame=\s*[1-9]/.test(line))) {
-        feed = archiveRunning ? 'live' : 'low-storage'
+        feed = lowStorage ? 'low-storage' : 'live'
         if (relay !== 'udp' && !cameraAudio) feedNotice = 'Camera audio unavailable. Check the Tail 2 audio settings.'
         updatePhotoCapture()
       }
-    })
-    process.stderr.on('data', (chunk: Buffer) => {
-      const message = errors + chunk.toString()
+      const message = errors + text
       if (decode === 'cuda' && cudaFeedError.test(message)) cudaFailed = true
       if (relay !== 'udp' && cameraAudio && missingCameraAudio.test(message)) audioMissing = true
       errors = message.slice(-1200)
@@ -196,7 +270,13 @@ async function startFeed(): Promise<void> {
     process.once('close', (code) => {
       if (process !== child) return
       child = null
-      lastArchiveWrite = 0
+      lastTransportAt = 0
+      leadIn.length = 0
+      leadInBytes = 0
+      if (archive?.firstAt !== undefined) {
+        captureNotice = 'The camera feed dropped during recording. The recorded portions are saved.'
+        closeArchivePart()
+      }
       if (spaceCheck) clearInterval(spaceCheck)
       spaceCheck = null
       if (config.enabled) {
@@ -215,18 +295,15 @@ async function startFeed(): Promise<void> {
         updatePhotoCapture()
       }
     })
-    if (archive) spaceCheck = setInterval(() => {
+    spaceCheck = setInterval(() => {
       try {
-        if (freeBytes() < minimumFreeBytes) {
-          log.warn('Camera capture reached the disk reserve. Restarting the camera feed without archive writes.')
-          stopFeed()
-          return
-        }
-        sampleArchive(run)
+        lowStorage = freeBytes() < minimumFreeBytes
+        if (lowStorage && archive) interruptArchive(archive, 'The capture drive reached its 10 GiB reserve. The OBS camera feed continued.')
       } catch (error) {
-        log.warn(`Could not check the capture archive: ${errorMessage(error)}`)
-        stopFeed()
+        lowStorage = true
+        if (archive) interruptArchive(archive, `Could not check the capture drive: ${errorMessage(error)}`)
       } finally {
+        if (feed === 'live' || feed === 'low-storage') feed = lowStorage ? 'low-storage' : 'live'
         updatePhotoCapture()
       }
     }, 1_500)
@@ -241,7 +318,9 @@ function stopFeed(): void {
   restart = null
   if (spaceCheck) clearInterval(spaceCheck)
   spaceCheck = null
-  lastArchiveWrite = 0
+  lastTransportAt = 0
+  leadIn.length = 0
+  leadInBytes = 0
   updatePhotoCapture()
   const process = child
   if (process) {
@@ -298,7 +377,7 @@ async function buildBrowse(binary: string, source: string, target: string) {
   return encodeBrowse(binary, source, target)
 }
 
-async function buildBook(job: CaptureJob): Promise<number> {
+async function legacyRecordingInput(job: CaptureJob): Promise<{ args: string[]; bytes: number }> {
   const from = job.startedAt - marginMs
   const to = job.stoppedAt + marginMs
   const deadline = Date.now() + waitForPiecesMs
@@ -315,25 +394,32 @@ async function buildBook(job: CaptureJob): Promise<number> {
       closed.some((piece, index) => index > 0 && piece.start - closed[index - 1].end > 2_000)) {
     throw new Error('The camera feed did not cover the full OBS recording. The segments are saved in the capture folder.')
   }
-  // Account for the assembled master and a smaller browse copy before writing.
-  if (freeBytes() < minimumFreeBytes + closed.reduce((sum, piece) => sum + piece.bytes, 0) * 1.2) {
-    throw new Error('Free up space in the capture folder before building this flip book. The camera segments are saved.')
-  }
   const folder = jobPath(job.id)
   const listPath = path.join(folder, 'segments.txt')
   // FFmpeg's concat demuxer requires its own quote escaping, independent of shells.
   fs.writeFileSync(listPath, closed.map(({ file }) => `file '${path.relative(folder, file).split(path.sep).join('/')}'`).join('\n'))
   const end = Math.min(to, closed[closed.length - 1].end)
+  return {
+    // Keep the first overlapping segment's beginning so stream copy includes its first keyframe.
+    args: ['-f', 'concat', '-safe', '0', '-i', listPath, '-t', ((end - closed[0].start) / 1_000).toFixed(3)],
+    bytes: closed.reduce((sum, piece) => sum + piece.bytes, 0),
+  }
+}
+
+async function buildBook(job: CaptureJob): Promise<number> {
+  const input = job.recordingArchive
+    ? recordingInput(job.id)
+    : await legacyRecordingInput(job)
+  if (freeBytes() < minimumFreeBytes + input.bytes * 1.2) {
+    throw new Error('Free up space before building this flip book. The 4K original is saved.')
+  }
+  const folder = jobPath(job.id)
   const source = path.join(folder, 'assembling.mkv')
   const browse = path.join(folder, 'encoding.mp4')
   try {
     const binary = findFfmpeg()
-    // Segment boundaries already start on keyframes. Keep the first overlapping
-    // segment's beginning, since output-side seeking with stream copy can skip
-    // past the recording start to a later keyframe.
     await runFfmpeg(binary, [
-      '-f', 'concat', '-safe', '0', '-i', listPath,
-      '-t', ((end - closed[0].start) / 1_000).toFixed(3), '-map', '0:v:0', '-c:v', 'copy', source,
+      ...input.args, '-map', '0:v:0', '-c:v', 'copy', '-avoid_negative_ts', 'make_zero', source,
     ])
     const { frames, index } = await buildBrowse(binary, source, browse)
     if (index?.ticks.some((tick, i) => i > 0 && (tick - index.ticks[i - 1]) * index.secondsPerTick > 2)) {
@@ -347,6 +433,30 @@ async function buildBook(job: CaptureJob): Promise<number> {
   } finally {
     await Promise.allSettled([fs.promises.rm(source, { force: true }), fs.promises.rm(browse, { force: true })])
   }
+}
+
+function recordingParts(id: string): { file: string; bytes: number }[] {
+  const folder = jobPath(id)
+  return filesIn(folder)
+    .filter((entry) => entry.isFile() && /^camera_4k60-\d{6}\.ts$/.test(entry.name))
+    .map(({ name }) => ({ file: name, bytes: fs.statSync(path.join(folder, name)).size }))
+    .filter(({ bytes }) => bytes > 188)
+    .sort((a, b) => a.file.localeCompare(b.file))
+}
+
+function recordingInput(id: string): { args: string[]; bytes: number } {
+  const folder = jobPath(id)
+  const parts = recordingParts(id)
+  const bytes = parts.reduce((sum, part) => sum + part.bytes, 0)
+  const inputFlags = ['-fflags', '+discardcorrupt+genpts']
+  if (parts.length === 0) {
+    const raw = rawRecordingPath(id)
+    return { args: [...inputFlags, '-i', raw], bytes: fs.statSync(raw).size }
+  }
+  if (parts.length === 1) return { args: [...inputFlags, '-i', path.join(folder, parts[0].file)], bytes }
+  const list = path.join(folder, 'recording-parts.txt')
+  fs.writeFileSync(list, parts.map(({ file }) => `file '${file}'`).join('\n'))
+  return { args: [...inputFlags, '-f', 'concat', '-i', list], bytes }
 }
 
 function enqueue(job: CaptureJob): void {
@@ -378,8 +488,7 @@ function loadJobs(): void {
     try {
       const job = JSON.parse(fs.readFileSync(path.join(jobPath(entry.name), manifest), 'utf-8')) as CaptureJob
       if (job.id !== entry.name || !Number.isFinite(job.startedAt) || !Number.isFinite(job.stoppedAt)) continue
-      jobs.set(job.id, job)
-      if (job.state === 'processing') enqueue(job)
+      jobs.set(job.id, job.state === 'processing' ? { ...job, state: 'deferred' } : job)
     } catch (error) {
       log.warn(`Could not open flip book ${entry.name}: ${errorMessage(error)}`)
     }
@@ -416,7 +525,7 @@ export function stopStationCapture(): void {
 }
 
 export function configureStationCapture(next: StationCaptureSettings): void {
-  if (captureWindow || queued) throw new Error('Wait for the current OBS recording and flip books to finish.')
+  if (captureWindow || captureFinalizing || queued) throw new Error('Wait for the current OBS recording and flip books to finish.')
   const parsed = new URL(next.rtspUrl.trim())
   if (parsed.protocol !== 'rtsp:' || !parsed.hostname) throw new Error('Enter a valid RTSP camera URL.')
   if (!Number.isInteger(next.udpPort) || next.udpPort < 1024 || next.udpPort > 65535) {
@@ -444,47 +553,45 @@ export function configureStationCapture(next: StationCaptureSettings): void {
   void reconcileObsRecording()
 }
 
-function startRecordingWindow(startedAt: number): void {
+function startRecordingWindow(startedAt: number, paused = false, notice?: string): void {
   if (captureWindow) return
   captureWindow = { id: randomUUID(), startedAt }
-  updatePhotoCapture()
+  recordingPaused = paused
+  captureNotice = notice
+  archiveParts = []
+  archiveStartError = undefined
   const root = captureRoot()
-  fs.mkdirSync(root, { recursive: true })
-  writeFileAtomic(path.join(root, activeManifest), JSON.stringify(captureWindow))
+  try {
+    fs.mkdirSync(root, { recursive: true })
+    writeFileAtomic(path.join(root, activeManifest), JSON.stringify(captureWindow))
+    lowStorage = freeBytes() < minimumFreeBytes
+    if (lowStorage) throw new Error('The capture drive has less than 10 GiB free.')
+    if (!paused) startArchive(captureWindow.id, !notice)
+  } catch (error) {
+    archiveStartError = errorMessage(error)
+    log.warn(archiveStartError)
+  }
+  updatePhotoCapture()
 }
 
 export function markRecordingInterrupted(): void {
   if (!captureWindow) return
-  const interrupted: CaptureJob = {
-    ...captureWindow,
-    stoppedAt: captureWindow.startedAt,
-    obsRecording: '',
-    state: 'failed',
-    retryable: false,
-    error: 'BroadcastBuddy lost the OBS recording connection. The original camera segments are in the capture folder.',
-  }
-  try {
-    saveJob(interrupted)
-    clearRecordingMarker()
-  } catch (error) {
-    jobs.set(interrupted.id, interrupted)
-    log.warn(`Could not save interrupted OBS recording: ${errorMessage(error)}`)
-  }
-  captureWindow = null
-  updatePhotoCapture()
+  captureNotice = 'The OBS recording connection stopped. The recorded portions are saved.'
+  void finishRecordingWindow('', Date.now())
 }
 
 export async function reconcileObsRecording(attempt = 0): Promise<void> {
   if (!config.enabled || !isConnected()) return
   const revision = recordingRevision
   try {
-    const state = await sendRequest('GetRecordStatus') as { outputActive?: boolean; outputDuration?: number } | null
+    const state = await sendRequest('GetRecordStatus') as { outputActive?: boolean; outputPaused?: boolean; outputDuration?: number } | null
     if (revision !== recordingRevision || !config.enabled || !state) return
     // OBS reports the current duration without the prior recording's identity
     // or stop time. Preserve the previous window if its stop was missed.
     markRecordingInterrupted()
     if (state.outputActive) {
-      startRecordingWindow(Date.now() - Math.max(0, state.outputDuration ?? 0))
+      const notice = (state.outputDuration ?? 0) > 2_000 ? '4K saving began after the OBS recording started.' : undefined
+      startRecordingWindow(Date.now(), state.outputPaused, notice)
     }
   } catch (error) {
     if (attempt < 5 && revision === recordingRevision && isConnected()) {
@@ -502,37 +609,65 @@ export function onObsRecordState(state: RecordState): void {
   recordingRevision++
   if (!config.enabled || !config.folder) return
   if (state.active) {
-    markRecordingInterrupted()
-    try { startRecordingWindow(Date.now()) } catch (error) {
-      log.error(`Could not save recording start: ${errorMessage(error)}`)
+    if (captureWindow) {
+      recordingPaused = state.paused
+      if (recordingPaused) closeArchivePart()
+      updatePhotoCapture()
+    } else {
+      startRecordingWindow(Date.now(), state.paused)
     }
     return
   }
-  finishRecordingWindow(state.outputPath || '', Date.now())
+  void finishRecordingWindow(state.outputPath || '', Date.now())
 }
 
-function finishRecordingWindow(obsRecording: string, stoppedAt: number): void {
+async function finishRecordingWindow(obsRecording: string, stoppedAt: number): Promise<void> {
   if (!captureWindow) return
+  closeArchivePart()
+  const parts = archiveParts
+  const firstError = archiveStartError
+  const notice = captureNotice
+  archiveParts = []
   const job: CaptureJob = {
     ...captureWindow,
     obsRecording,
     stoppedAt: Math.max(captureWindow.startedAt, stoppedAt),
-    state: 'processing',
+    state: 'deferred',
+    recordingArchive: true,
   }
   captureWindow = null
+  recordingPaused = false
+  captureFinalizing++
   try {
+    await Promise.all(parts.map((part) => part.closed))
+    const error = firstError ?? parts.find((part) => part.error)?.error
+    if (!recordingParts(job.id).length && !fs.existsSync(rawRecordingPath(job.id))) {
+      throw new Error(error ?? 'The camera did not save a 4K original for this OBS recording.')
+    }
+    const firstAt = parts.find((part) => part.firstAt)?.firstAt
+    job.captureNotice = error ?? notice ??
+      (firstAt && firstAt > job.startedAt + 2_000 ? 'The 4K original begins after the OBS recording started.' : undefined)
     saveJob(job)
-    enqueue(job)
-    clearRecordingMarker()
   } catch (error) {
     const message = errorMessage(error)
     log.error(`Could not save recording window: ${message}`)
-    jobs.set(job.id, { ...job, state: 'failed', error: message })
+    const failed: CaptureJob = { ...job, state: 'failed', error: message, retryable: false }
+    jobs.set(job.id, failed)
+    try { saveJob(failed) } catch (writeError) {
+      log.error(`Could not save the 4K capture status: ${errorMessage(writeError)}`)
+    }
+  } finally {
+    clearRecordingMarker(job.id)
+    captureFinalizing--
+    updatePhotoCapture()
   }
 }
 
-function clearRecordingMarker(): void {
-  try { writeFileAtomic(path.join(captureRoot(), activeManifest), 'null') } catch (error) {
+function clearRecordingMarker(id: string): void {
+  try {
+    const file = path.join(captureRoot(), activeManifest)
+    if (fs.existsSync(file) && JSON.parse(fs.readFileSync(file, 'utf8'))?.id === id) writeFileAtomic(file, 'null')
+  } catch (error) {
     log.warn(`Could not clear recording marker: ${errorMessage(error)}`)
   }
 }
@@ -542,7 +677,7 @@ export function getStationCaptureStatus(): StationCaptureStatus {
     feed,
     feedNotice,
     photoCapture,
-    recording: captureWindow !== null,
+    recording: captureWindow !== null || captureFinalizing > 0,
     directory: config.folder ? captureRoot() : '',
     books: [...jobs.values()].sort((a, b) => b.startedAt - a.startedAt),
   }
@@ -550,7 +685,8 @@ export function getStationCaptureStatus(): StationCaptureStatus {
 
 export function retryBook(id: string): void {
   const job = jobs.get(id)
-  if (!job || job.state !== 'failed' || job.retryable === false) return
+  if (!job || (job.state !== 'failed' && job.state !== 'deferred') || job.retryable === false) return
+  if (captureWindow || captureFinalizing) throw new Error('Stop the OBS recording before building a saved flipbook.')
   const pending: CaptureJob = { ...job, state: 'processing', error: undefined }
   saveJob(pending)
   enqueue(pending)

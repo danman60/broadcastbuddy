@@ -307,18 +307,20 @@ function handleEvent(eventType: string | undefined, eventData: Record<string, un
     }
     case 'RecordStateChanged': {
       const outputState = (eventData?.outputState as string) ?? ''
-      const active = outputState === 'OBS_WEBSOCKET_OUTPUT_STARTED'
+      const started = outputState === 'OBS_WEBSOCKET_OUTPUT_STARTED'
       const stopped = outputState === 'OBS_WEBSOCKET_OUTPUT_STOPPED'
-      // Only push on settled started/stopped states; ignore STARTING/STOPPING.
-      if (!active && !stopped) return
+      const paused = outputState === 'OBS_WEBSOCKET_OUTPUT_PAUSED'
+      const resumed = outputState === 'OBS_WEBSOCKET_OUTPUT_RESUMED'
+      // Ignore transitional STARTING/STOPPING states.
+      if (!started && !stopped && !paused && !resumed) return
       const state: RecordState = {
-        active,
-        paused: false,
+        active: !stopped,
+        paused,
         timecode: '',
         outputPath: typeof eventData?.outputPath === 'string' ? eventData.outputPath : undefined,
       }
-      logger.info(`RecordStateChanged: ${outputState} active=${active}`)
-      recordEvent('obs', active ? 'Recording started' : 'Recording stopped')
+      logger.info(`RecordStateChanged: ${outputState} active=${state.active}`)
+      if (started || stopped) recordEvent('obs', started ? 'Recording started' : 'Recording stopped')
       for (const cb of recordStateCallbacks) {
         try { cb(state) } catch (err) {
           logger.warn(`onRecordStateChanged callback threw: ${err instanceof Error ? err.message : err}`)

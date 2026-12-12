@@ -15,22 +15,21 @@ const AUDIO_RELAY = 'tcp://127.0.0.1:29762?tcp_nodelay=1'
 export function captureArguments(
   rtspUrl: string,
   udpPort: number,
-  archive: { pieces: string; list: string } | undefined,
   decode: 'cuda' | 'software',
   preview: PreviewRelay = 'udp',
   cameraAudio = true,
 ): string[] {
   const cuda = decode === 'cuda'
   const args = [
-    '-hide_banner', '-nostats', '-loglevel', 'warning', '-progress', 'pipe:1',
+    '-hide_banner', '-nostats', '-loglevel', 'warning', '-progress', 'pipe:2',
     '-rtsp_transport', 'tcp', '-timeout', '5000000',
   ]
   if (cuda) args.push('-hwaccel', 'cuda', '-hwaccel_output_format', 'cuda')
   if (preview !== 'udp') args.push('-flags', 'low_delay')
   args.push('-i', rtspUrl)
-  if (archive) args.push(
-    '-map', '0:v:0', '-c:v', 'copy', '-f', 'segment', '-segment_time', '10',
-    '-reset_timestamps', '1', '-segment_list_type', 'csv', '-segment_list', archive.list, archive.pieces,
+  args.push(
+    '-map', '0:v:0', '-c:v', 'copy', '-f', 'mpegts',
+    '-muxdelay', '0', '-flush_packets', '1', 'pipe:1',
   )
   if (preview !== 'udp') {
     const pacedScale = cuda

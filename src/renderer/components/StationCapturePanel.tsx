@@ -211,7 +211,7 @@ export function StationCapturePanel({
       {status?.feedNotice && <p role="status">{status.feedNotice}</p>}
       <p>Add an OBS Media Source for <code>udp://127.0.0.1:{config.udpPort}</code> with input format <code>mpegts</code>.
         Start and stop the show recording in OBS or BroadcastBuddy. The OBS dock shows when 4K is saving.
-        Open the finished flip book here after the recording ends. Use OBS for show audio.
+        Build a flipbook from the saved 4K original after the recording ends. Use OBS for show audio.
         Allow up to about 115 GB per recorded hour for camera segments and assembled flip books.</p>
       {notice && <p role="status">{notice}</p>}
       <div className="station-books">
@@ -232,7 +232,13 @@ export function StationCapturePanel({
             </select>
           </label>
           {selected.state === 'ready' && <FlipBookPlayer key={selected.id} book={selected} client={client} browseUrl={browseUrl(selected.id)} />}
+          {selected.captureNotice && <p role="status">{selected.captureNotice}</p>}
           {selected.state === 'processing' && <p role="status">Preparing the 60 fps browse copy…</p>}
+          {selected.state === 'deferred' && <div>
+            <p>Saved for later.</p>
+            <button type="button" className="btn btn-primary btn-sm" disabled={busy || status.recording}
+              onClick={() => void act(() => client.stationRetry(selected.id))}>Build flipbook</button>
+          </div>}
           {selected.state === 'failed' && <div>
             <p role="status">{selected.error}</p>
             {selected.retryable !== false && <button type="button" className="btn btn-ghost btn-sm" disabled={busy}

@@ -18,9 +18,10 @@ export interface FlipBook {
   id: string
   startedAt: number
   obsRecording: string
-  state: 'processing' | 'ready' | 'failed'
+  state: 'deferred' | 'processing' | 'ready' | 'failed'
   frames?: number
   error?: string
+  captureNotice?: string
   retryable?: boolean
 }
 

@@ -242,6 +242,7 @@ function MovementSpeeds() {
 
 const bookStates: Record<FlipBook['state'], string> = {
   ready: 'Ready',
+  deferred: 'Saved for later',
   processing: 'Building',
   failed: 'Failed',
 }
@@ -460,9 +461,17 @@ function ObsPlugin() {
         {openedBook ? (
           <>
             <p className="dock-book-filename">{openedBook.obsRecording.split(/[/\\]/).pop()}</p>
+            {openedBook.captureNotice && <p role="status">{openedBook.captureNotice}</p>}
             {openedBook.state === 'ready' && <FlipBookPlayer key={openedBook.id} book={openedBook} client={client}
               browseUrl={'/media/' + encodeURIComponent(openedBook.id) + '?key=' + key} />}
             {openedBook.state === 'processing' && <p role="status">Preparing the 60 fps browse copy…</p>}
+            {openedBook.state === 'deferred' && <>
+              <button type="button" className="dock-key" disabled={captureBusy || status?.recording}
+                onClick={() => void captureAction(() => client.stationRetry(openedBook.id), 'Flipbook build requested.')}>
+                Build flipbook
+              </button>
+              <p className="dock-notice" role="status">{captureNotice}</p>
+            </>}
             {openedBook.state === 'failed' && <>
               <p role="status">{openedBook.error || 'The flip book could not be built.'}</p>
               {openedBook.retryable !== false && <button type="button" className="dock-key" disabled={captureBusy}
