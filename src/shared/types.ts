@@ -1057,6 +1057,7 @@ export const IPC = {
   // Stream config
   STREAM_CONFIG_GET: 'stream:config-get',
   STREAM_CONFIG_SET: 'stream:config-set',
+  STREAM_CONFIG_UPDATE: 'stream:config-update',
 
   // Notes
   NOTES_LIST: 'notes:list',
@@ -1068,6 +1069,7 @@ export const IPC = {
   OBS_DISCONNECT: 'obs:disconnect',
   OBS_STATUS: 'obs:status',
   OBS_GET_TIMECODE: 'obs:get-timecode',
+  OBS_ACTIVE_PROFILE: 'obs:active-profile',
   OBS_PUSH_STREAM_KEY: 'obs:push-stream-key',
 
   // OBS stream control + replay buffer (ported from CompSync)

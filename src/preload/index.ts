@@ -82,8 +82,9 @@ contextBridge.exposeInMainWorld('api', {
   obsDisconnect: () => ipcRenderer.invoke(IPC.OBS_DISCONNECT),
   obsStatus: () => ipcRenderer.invoke(IPC.OBS_STATUS),
   obsGetTimecode: () => ipcRenderer.invoke(IPC.OBS_GET_TIMECODE),
-  obsPushStreamKey: (rtmpUrl: string, streamKey: string) =>
-    ipcRenderer.invoke(IPC.OBS_PUSH_STREAM_KEY, rtmpUrl, streamKey),
+  obsActiveProfile: () => ipcRenderer.invoke(IPC.OBS_ACTIVE_PROFILE),
+  obsPushStreamKey: (rtmpUrl: string, streamKey: string, profile?: string) =>
+    ipcRenderer.invoke(IPC.OBS_PUSH_STREAM_KEY, rtmpUrl, streamKey, profile),
 
   stationStatus: () => ipcRenderer.invoke(IPC.STATION_STATUS),
   stationConfigure: (config: StationCaptureSettings) => ipcRenderer.invoke(IPC.STATION_CONFIGURE, config),

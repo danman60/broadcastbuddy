@@ -312,7 +312,9 @@ interface ElectronAPI {
   obsDisconnect: () => Promise<void>
   obsStatus: () => Promise<{ connected: boolean }>
   obsGetTimecode: () => Promise<string>
-  obsPushStreamKey: (rtmpUrl: string, streamKey: string) => Promise<{ success: boolean; error?: string }>
+  obsActiveProfile: () => Promise<string | null>
+  obsPushStreamKey: (rtmpUrl: string, streamKey: string, profile?: string) =>
+    Promise<{ success: boolean; verified: boolean; error?: string }>
   obsGetLastRecording: () => Promise<{ success: boolean; path?: string; error?: string }>
   recordingBrowse: () => Promise<string | null>
 

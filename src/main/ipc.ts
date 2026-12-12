@@ -205,100 +205,64 @@ function generateId(): string {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
 }
 
-// Push the RTMP server + stream key into OBS's custom stream service settings.
-// Idempotent — pushing the same values twice is a no-op for OBS. Does NOT start
-// streaming. Guards against clobbering OBS with blanks: OBS needs BOTH a server
-// and a key, so if either is empty we skip silently (the CC reflection rule may
-// carry a viewing link/embed without a stream key — that path must not reach here).
-export async function pushStreamSettingsToObs(
+async function getObsActiveProfile(): Promise<string | null> {
+  const profiles = await obsConnection.sendRequest('GetProfileList') as { currentProfileName?: unknown } | null
+  return typeof profiles?.currentProfileName === 'string' ? profiles.currentProfileName : null
+}
+
+let syncingStreamKey = false
+
+async function pushStreamSettingsToObs(
   rtmpUrl: string,
   streamKey: string,
-  context?: { event?: string },
+  expectedProfile?: string,
 ): Promise<{ success: boolean; verified: boolean; error?: string }> {
-  if (!rtmpUrl || !streamKey) {
-    return { success: false, verified: false, error: 'rtmpUrl and streamKey both required' }
-  }
+  const fail = (error: string) => ({ success: false, verified: false, error })
+  if (!obsConnection.isConnected()) return fail('OBS is disconnected.')
+  if (!rtmpUrl?.trim() || !streamKey?.trim()) return fail('Enter both the RTMP URL and stream key.')
+  if (!expectedProfile) return fail('Select an OBS profile before syncing its key.')
+  if (syncingStreamKey) return fail('A stream key sync is already in progress.')
+
+  syncingStreamKey = true
   try {
+    const [stream, recording] = await Promise.all([
+      obsConnection.sendRequest('GetStreamStatus') as Promise<{ outputActive?: boolean; outputReconnecting?: boolean } | null>,
+      obsConnection.sendRequest('GetRecordStatus') as Promise<{ outputActive?: boolean } | null>,
+    ])
+    if (stream?.outputActive !== false || stream.outputReconnecting || recording?.outputActive !== false) {
+      return fail('Stop OBS streaming and recording before changing the key.')
+    }
+    if (await getObsActiveProfile() !== expectedProfile) {
+      return fail('The OBS profile changed. Check the selected profile and try again.')
+    }
     await obsConnection.sendRequest('SetStreamServiceSettings', {
       streamServiceType: 'rtmp_custom',
-      streamServiceSettings: {
-        server: rtmpUrl,
-        key: streamKey,
-      },
+      streamServiceSettings: { server: rtmpUrl, key: streamKey },
     })
-    // success = "the Set call didn't throw". Now VERIFY it actually landed by
-    // reading the settings back out of OBS (websocket v5). Do NOT throw on a
-    // verify mismatch — return verified:false with a reason so callers/log can
-    // see the Set succeeded but the read-back disagreed.
-    let verified = false
-    let verifyError: string | undefined
-    try {
-      const read = (await obsConnection.sendRequest('GetStreamServiceSettings')) as {
-        streamServiceType?: string
-        streamServiceSettings?: { server?: string; key?: string }
-      }
-      const s = read?.streamServiceSettings ?? {}
-      const serverMatch = s.server === rtmpUrl
-      // OBS usually returns the key; when it does and it's non-empty, require an
-      // exact key match. But OBS can mask/omit the key in the read-back — in that
-      // case (empty/absent key) we can't compare it, so a server match alone is
-      // treated as verified (key-masking fallback).
-      const returnedKey = typeof s.key === 'string' ? s.key : ''
-      const keyMatch = returnedKey ? returnedKey === streamKey : true
-      verified = serverMatch && keyMatch
-      if (!verified) {
-        verifyError = !serverMatch
-          ? `server mismatch (got "${s.server ?? ''}")`
-          : 'stream key read-back mismatch'
-      }
-    } catch (verr) {
-      verifyError = `read-back failed: ${(verr as Error).message}`
+
+    const read = await obsConnection.sendRequest('GetStreamServiceSettings') as {
+      streamServiceType?: string
+      streamServiceSettings?: { server?: string; key?: string }
+    } | null
+    if (await getObsActiveProfile() !== expectedProfile) {
+      return fail('The OBS profile changed during sync. Verify both profiles in OBS.')
+    }
+    if (read?.streamServiceType !== 'rtmp_custom' || read.streamServiceSettings?.server !== rtmpUrl ||
+        read.streamServiceSettings.key !== streamKey) {
+      return fail('OBS did not confirm the saved server and key. Check the selected profile.')
     }
 
-    if (verified) {
-      sendToAllWindows('obs:stream-key-synced', {
-        event: context?.event || '',
-        server: rtmpUrl,
-      })
-    }
-    return { success: true, verified, error: verified ? undefined : verifyError }
-  } catch (err) {
-    return { success: false, verified: false, error: (err as Error).message }
+    sendToAllWindows('obs:stream-key-synced', { event: expectedProfile, server: rtmpUrl })
+    return { success: true, verified: true }
+  } catch {
+    return fail('OBS did not complete the stream key sync. Check the connection and profile.')
+  } finally {
+    syncingStreamKey = false
   }
 }
 
 // Voice program cuts ("camera one go") follow OBS's scene list.
 obsConnection.onConnected(() => { void voiceDirector.refreshSceneVerbs() })
-
-// Push the saved streamConfig to OBS whenever OBS (re)connects, covering the case
-// where an event/package was applied before OBS was up. Registered once at startup.
-obsConnection.onConnected(() => {
-  try {
-    const cfg = settings.get('streamConfig')
-    if (cfg?.rtmpUrl && cfg?.streamKey) {
-      pushStreamSettingsToObs(cfg.rtmpUrl, cfg.streamKey, {
-        event: session.getCurrentSession()?.name || '',
-      })
-        .then((r) => {
-          if (r.success) {
-            events.recordEvent(
-              'obs',
-              r.verified
-                ? 'Auto-pushed + verified stream key in OBS on connect'
-                : `Auto-pushed stream key on connect but verify failed: ${r.error}`,
-            )
-          } else {
-            events.recordEvent('error', `Auto-push stream key on connect failed: ${r.error}`)
-          }
-        })
-        .catch((err) =>
-          events.recordEvent('error', `Auto-push stream key on connect threw: ${(err as Error).message}`),
-        )
-    }
-  } catch (err) {
-    events.recordEvent('error', `Auto-push stream key on connect threw: ${(err as Error).message}`)
-  }
-})
 
 export function registerIpcHandlers(): void {
   // ── Overlay control ──────────────────────────────────────────
@@ -501,19 +465,9 @@ export function registerIpcHandlers(): void {
         s.streamConfig,
       )
       pushState()
-      // The session carries its own stream key/rtmp (from the CC package it was
-      // built from). loadSessionState only sets the in-memory value, so without
-      // this the persisted streamConfig + OBS keep the PREVIOUS event's key.
-      // Persist it (so an OBS reconnect re-pushes the right key) AND push now.
-      const sc = s.streamConfig
-      if (sc && sc.rtmpUrl && sc.streamKey) {
-        settings.set('streamConfig', sc)
-        if (obsConnection.isConnected()) {
-          void pushStreamSettingsToObs(sc.rtmpUrl, sc.streamKey, {
-            event: s.name,
-          }).catch((err) => logger.error('Push stream key on session load failed:', err))
-        }
-      }
+      // Session data is available for a manual sync. OBS keeps its own profile destination.
+      if (s.streamConfig) settings.set('streamConfig', s.streamConfig)
+      sendToAllWindows(IPC.STREAM_CONFIG_UPDATE, overlay.getStreamConfig())
     }
     return s
   })
@@ -693,11 +647,13 @@ export function registerIpcHandlers(): void {
     return streamDeckPlugin.installPlugin()
   })
 
-  ipcMain.handle(IPC.OBS_PUSH_STREAM_KEY, async (_e, rtmpUrl: string, streamKey: string) => {
-    return pushStreamSettingsToObs(rtmpUrl, streamKey, {
-      event: session.getCurrentSession()?.name || '',
-    })
+  ipcMain.handle(IPC.OBS_ACTIVE_PROFILE, async () => {
+    try { return obsConnection.isConnected() ? await getObsActiveProfile() : null }
+    catch { return null }
   })
+
+  ipcMain.handle(IPC.OBS_PUSH_STREAM_KEY, (_e, rtmpUrl: string, streamKey: string, profile?: string) =>
+    pushStreamSettingsToObs(rtmpUrl, streamKey, profile))
 
   // ── OBS Recording control ─────────────────────────────────────
 
@@ -870,40 +826,7 @@ export function registerIpcHandlers(): void {
       // without this the applied stream key/url is lost on restart (matches the
       // manual STREAM_CONFIG_SET handler which also writes to settings).
       settings.set('streamConfig', streamConfig)
-
-      // Auto-push to OBS if it's connected and we have both server + key. OBS
-      // needs both, so a CC reflection carrying only a viewing link/embed is
-      // skipped by pushStreamSettingsToObs. Failure must not throw out of the
-      // handler — catch + log.
-      if (obsConnection.isConnected() && streamConfig.rtmpUrl && streamConfig.streamKey) {
-        try {
-          // BroadcastPackage has no client.name/event.title — the real name
-          // fields are event.eventName / client.organization. Fall back to the
-          // live session name if the package omits both.
-          const eventName =
-            pkg.event?.eventName ||
-            pkg.client?.organization ||
-            session.getCurrentSession()?.name ||
-            ''
-          const r = await pushStreamSettingsToObs(
-            streamConfig.rtmpUrl,
-            streamConfig.streamKey,
-            { event: eventName },
-          )
-          if (r.success) {
-            events.recordEvent(
-              'cc',
-              r.verified
-                ? 'Auto-pushed + verified stream key in OBS on package apply'
-                : `Auto-pushed stream key on apply but verify failed: ${r.error}`,
-            )
-          } else {
-            events.recordEvent('error', `Auto-push stream key on apply failed: ${r.error}`)
-          }
-        } catch (err) {
-          events.recordEvent('error', `Auto-push stream key on apply threw: ${(err as Error).message}`)
-        }
-      }
+      sendToAllWindows(IPC.STREAM_CONFIG_UPDATE, streamConfig)
     }
 
     // Apply company logo if available

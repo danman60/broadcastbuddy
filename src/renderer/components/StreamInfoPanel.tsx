@@ -16,6 +16,7 @@ export function StreamInfoPanel() {
   const [copied, setCopied] = useState('')
   const [obsStatus, setObsStatus] = useState<'idle' | 'pushing' | 'done' | 'error'>('idle')
   const [obsError, setObsError] = useState('')
+  const [obsProfile, setObsProfile] = useState<string | null>(null)
   const [streaming, setStreaming] = useState(false)
   const [streamBusy, setStreamBusy] = useState(false)
   const [streamErr, setStreamErr] = useState('')
@@ -33,11 +34,27 @@ export function StreamInfoPanel() {
     }
     window.api.on(IPC.OBS_STREAM_STATE_UPDATE, onStreamState)
     window.api.on(IPC.OBS_REPLAY_SAVED, onReplaySaved)
+    window.api.on(IPC.STREAM_CONFIG_UPDATE, (data) => setConfig(data as StreamConfig))
     return () => {
       window.api.removeAllListeners(IPC.OBS_STREAM_STATE_UPDATE)
       window.api.removeAllListeners(IPC.OBS_REPLAY_SAVED)
+      window.api.removeAllListeners(IPC.STREAM_CONFIG_UPDATE)
     }
   }, [])
+
+  useEffect(() => {
+    if (collapsed) return
+    let showing = true
+    let timer: ReturnType<typeof setTimeout>
+    async function refresh(): Promise<void> {
+      const profile = await window.api.obsActiveProfile().catch(() => null)
+      if (!showing) return
+      setObsProfile(profile)
+      timer = setTimeout(() => void refresh(), 2_000)
+    }
+    void refresh()
+    return () => { showing = false; clearTimeout(timer) }
+  }, [collapsed])
 
   async function toggleStream() {
     setStreamBusy(true)
@@ -66,11 +83,12 @@ export function StreamInfoPanel() {
   }
 
   async function pushToObs() {
-    if (!config.rtmpUrl && !config.streamKey) return
+    if (!config.rtmpUrl || !config.streamKey || !obsProfile) return
     setObsStatus('pushing')
     setObsError('')
-    const result = await window.api.obsPushStreamKey(config.rtmpUrl, config.streamKey)
-    if (result?.success) {
+    const result = await window.api.obsPushStreamKey(config.rtmpUrl, config.streamKey, obsProfile)
+      .catch(() => ({ success: false, verified: false, error: 'Could not contact OBS.' }))
+    if (result.verified) {
       setObsStatus('done')
       setTimeout(() => setObsStatus('idle'), 2000)
     } else {
@@ -121,7 +139,7 @@ export function StreamInfoPanel() {
             <button
               className="btn btn-sm btn-primary"
               onClick={pushToObs}
-              disabled={obsStatus === 'pushing' || (!config.rtmpUrl && !config.streamKey)}
+              disabled={obsStatus === 'pushing' || streaming || !obsProfile || !config.rtmpUrl || !config.streamKey}
               title="Push the current stream key + RTMP to OBS and verify it landed"
             >
               {obsStatus === 'pushing' ? 'Syncing…'
@@ -129,6 +147,7 @@ export function StreamInfoPanel() {
                 : obsStatus === 'error' ? '✗ Sync failed'
                 : 'Sync Key → OBS'}
             </button>
+            <span className="stream-obs-hint">{obsProfile ? `OBS profile: ${obsProfile}` : 'Connect OBS to select a profile.'}</span>
             {obsStatus === 'error' && obsError && (
               <span className="stream-obs-hint" style={{ color: '#ef4444' }}>{obsError}</span>
             )}
