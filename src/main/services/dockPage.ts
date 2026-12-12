@@ -63,6 +63,19 @@ export function buildDockHTML(wsPort: number, embeddedNonce?: string): string {
   #dirToggle.on { background:var(--ok); border-color:var(--ok); color:#000; }
   @keyframes vack { 0% { transform:scale(.8); opacity:0; } 8% { transform:scale(1.06); opacity:1; } 16% { transform:scale(1); }
                     80% { opacity:1; } 100% { opacity:0; } }
+  .embedded { padding:5px 9px; font-size:12px; }
+  .embedded h2 { margin:7px 0 4px; }
+  .embedded button { min-height:29px; padding:4px 5px; }
+  .embedded .chips { margin-top:0; }
+  .embedded .chip { padding:2px 5px; }
+  .embedded .dir-live:empty, .embedded .dir-next:empty, .embedded .heard:empty, .embedded .lt:empty { display:none; }
+  .embedded [data-sec="voice"]:not([hidden]) { display:grid; grid-template-columns:1.4fr 1fr; gap:4px; }
+  .embedded [data-sec="voice"] :is(h2, .vack, .heard) { grid-column:1 / -1; }
+  .embedded [data-sec="voice"] h2 { margin-bottom:0; }
+  .embedded .vstate { min-height:29px; margin:0; padding:4px 6px; gap:4px; letter-spacing:0; }
+  .embedded .vstate .bars { flex:none; }
+  .embedded #ptt { padding:4px 5px; }
+  .embedded .lt { margin-bottom:4px; }
 </style></head>
 <body${embeddedNonce ? ' class="embedded"' : ''}>
   <div id="alerts"><ul id="alertList"></ul><button id="ack">ACKNOWLEDGE</button></div>
@@ -166,7 +179,7 @@ export function buildDockHTML(wsPort: number, embeddedNonce?: string): string {
       c.push(chip('OBS', h.obs ? 'ok' : 'bad'));
       c.push(h.recording ? chip('● REC ' + esc(h.recTimecode || ''), 'rec') : chip('not recording'));
       if (h.streaming) c.push(chip('LIVE', 'ok'));
-      var photo = state && state.photoCapture;
+      var photo = document.body.classList.contains('embedded') ? null : state && state.photoCapture;
       if (photo === 'saving') c.push(chip('4K PHOTOS SAVING', 'ok'));
       if (photo === 'armed') c.push(chip('4K PHOTOS READY', 'ok'));
       if (photo === 'processing') c.push(chip('BUILDING FLIP BOOK'));

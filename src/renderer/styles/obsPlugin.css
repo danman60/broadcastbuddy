@@ -13,7 +13,7 @@
 }
 
 .obs-dock {
-  --pad: 19px;
+  --pad: 12px;
   --edge: #303336;
   --line: #404348;
   --bg-input: #111315;
@@ -32,7 +32,7 @@
   margin: auto;
   background: #121416;
   color: var(--text-primary);
-  font: 500 14px/1.4 var(--font-sans);
+  font: 500 13px/1.35 var(--font-sans);
   letter-spacing: -.018em;
   overflow-wrap: anywhere;
 }
@@ -55,8 +55,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 44px;
-  gap: 7px;
+  min-height: 34px;
+  gap: 6px;
   color: inherit;
   background: none;
   border-radius: 8px;
@@ -75,39 +75,36 @@
   outline-offset: 2px;
 }
 
-.obs-dock h2 { font-size: 17px; font-weight: 610; letter-spacing: -.03em; }
-.obs-dock h3 { font-size: 14px; font-weight: 530; color: #c9cdd2; }
+.obs-dock h2 { font-size: 14px; font-weight: 610; letter-spacing: -.02em; }
 
-.dock-header, .dock-header h1, .dock-row, .dock-feed, .dock-buttons, .dock-keys,
-.dock-cues dt, .dock-switch, .dock-book-state {
+.dock-header, .dock-row, .dock-feed, .dock-buttons, .dock-keys,
+.dock-tracking-status, .dock-switch, .dock-book-state {
   display: flex;
   align-items: center;
 }
 
 .dock-header, .dock-row { justify-content: space-between; }
-.dock-header { padding: 0 calc(var(--pad) - 8px) 0 var(--pad); height: 60px; }
-.dock-header h1 { font-weight: 660; font-size: 19px; letter-spacing: -.048em; gap: 10px; }
-.dock-header h1 svg { width: 27px; height: 27px; color: var(--accent); stroke-width: 2.7; }
-.obs-dock .dock-icon { flex: none; width: 44px; color: var(--text-secondary); }
-.dock-icon svg { height: 21px; width: 21px; }
-
-.dock-tracking-status {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 0 var(--pad);
-  padding: 7px 10px;
-  border: 1px solid var(--edge);
-  border-radius: 8px;
-  background: #191c1e;
-  color: var(--text-secondary);
-  font-size: 13px;
-}
-.dock-tracking-status span { display: flex; align-items: center; gap: 5px; }
+.dock-header { padding: 4px var(--pad); gap: 6px; border-bottom: 1px solid var(--edge); }
+.obs-dock .dock-icon { flex: none; width: 34px; color: var(--text-secondary); }
+.dock-icon svg { height: 17px; width: 17px; }
+.dock-tracking-status { gap: 6px; flex: 1; color: var(--text-secondary); }
+.dock-tracking-status span { display: inline; }
 .dock-tracking-status svg { width: 16px; height: 16px; }
 .dock-tracking-status strong { color: var(--text-primary); }
 .dock-tracking-status[data-tracking="true"] :is(svg, strong) { color: var(--accent); }
+.obs-dock .dock-zoom-menu {
+  background: #191c1e;
+  border: 1px solid var(--edge);
+  padding: 3px 7px;
+  min-width: 87px;
+  justify-content: space-between;
+  font-size: 11px;
+  line-height: 1.15;
+  color: var(--text-secondary);
+  text-align: left;
+}
+.dock-zoom-menu strong { display: block; font-size: 12px; color: var(--text-primary); }
+.dock-zoom-menu svg { width: 13px; height: 13px; }
 .dock-zoom-confirmed { animation: dock-zoom-confirmed 1.3s ease-out; }
 @keyframes dock-zoom-confirmed { from { color: var(--accent); } }
 
@@ -124,7 +121,7 @@
 }
 
 .dock-tabs button {
-  min-height: 46px;
+  min-height: 34px;
   position: relative;
   border-radius: 0;
   color: var(--text-secondary);
@@ -151,22 +148,18 @@
   font-variant-numeric: tabular-nums;
 }
 
-.dock-show-panel { position: relative; flex: 1; min-height: 260px; margin-top: 12px; }
+.dock-show-panel { position: relative; flex: 1; min-height: 260px; margin-top: 5px; }
 .dock-show-panel iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 
 /* Feed connectivity and photo capture are independent. Keep warning text unobscured. */
 .dock-status {
   --status-color: var(--text-primary);
   --led: var(--text-secondary);
-  display: flex;
-  align-items: center;
-  isolation: isolate;
-  overflow: hidden;
-  position: relative;
-  margin: 19px var(--pad) 0;
-  padding: 17px 16px 18px;
-  min-height: 127px;
-  border-radius: 13px;
+  display: grid;
+  gap: 2px;
+  margin: 7px var(--pad) 0;
+  padding: 6px 9px;
+  border-radius: 8px;
   border: 1px solid var(--line);
   background: #202326;
 }
@@ -187,18 +180,9 @@
 }
 .dock-status[data-error="true"] { --led: var(--danger); }
 
-.dock-status strong {
-  display: block;
-  margin: 11px 0 3px;
-  font-size: 25px;
-  line-height: 1.25;
-  letter-spacing: -.05em;
-  font-weight: 625;
-  color: var(--status-color);
-  text-wrap: balance;
-}
+.dock-status strong { font-size: 13px; font-weight: 620; color: var(--status-color); }
 
-.dock-status p { font-size: 12.5px; color: #d3dade; font-weight: 430; }
+.dock-status p { font-size: 12px; color: #d3dade; font-weight: 430; }
 .dock-status[data-capture="saving"] p { color: #c2d8ce; }
 .dock-feed { font-size: 12px; color: #ecf9f2; font-weight: 610; gap: 8px; letter-spacing: .005em; }
 .dock-feed span { color: #bcd2c8; font-weight: 450; padding-left: 8px; border-left: 1px solid #537066; line-height: 1; }
@@ -211,43 +195,16 @@
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--led) 10%, transparent);
 }
 
-/* Only the short saving message leaves room for the photo stack. */
-.dock-status[data-capture="saving"] .dock-status-copy { max-width: calc(100% - 92px); }
-.dock-status:not([data-capture="saving"]) .dock-status-art { display: none; }
-.dock-status-art {
-  position: absolute;
-  right: 0;
-  top: 0;
-  height: 100%;
-  width: 120px;
-  z-index: -1;
-  background: radial-gradient(#60827066 .7px, transparent .9px) 0 0 / 7px 7px;
-  mask-image: linear-gradient(90deg, transparent, #000 31%);
-  pointer-events: none;
-}
-
-.dock-status-art svg {
-  width: 112px;
-  height: 100%;
-  margin-left: auto;
-  color: var(--accent);
-  stroke-width: 1.4;
-}
-
-.dock-status-art rect { fill: #193a2d; }
-.dock-status-art .dock-art-front { fill: #24523f; }
-.dock-status-art .dock-art-front + rect { fill: #11291f; }
-
 /* PTZ and presets */
-.dock-section { margin: 0 var(--pad); padding: 13px 0 20px; }
-.dock-section + .dock-section { border-top: 1px solid var(--edge); padding-top: 11px; }
-.dock-row { min-height: 42px; gap: 5px; }
+.dock-section { margin: 0 var(--pad); padding: 6px 0 7px; }
+.dock-section + .dock-section { border-top: 1px solid var(--edge); padding-top: 5px; }
+.dock-row { min-height: 30px; gap: 5px; }
 .dock-row .dock-text { color: #c3c9d0; font-size: 13px; gap: 5px; padding: 0 5px; margin-right: -5px; }
 .dock-text svg { width: 16px; height: 16px; }
 .dock-text[aria-expanded="true"] svg { transform: rotate(180deg); }
-.dock-presets-heading { margin-top: 12px; }
-.dock-buttons, .dock-keys { gap: 8px; }
-.dock-buttons { margin-top: 6px; }
+.dock-presets-heading { margin-top: 3px; }
+.dock-buttons, .dock-keys { gap: 5px; }
+.dock-buttons .dock-key { white-space: nowrap; padding: 3px 5px; }
 
 .obs-dock .dock-key,
 .obs-dock .btn {
@@ -255,20 +212,20 @@
   border: 1px solid var(--line);
   box-shadow: 0 2px 2px #0003, inset 0 1px #ffffff06;
   font-weight: 540;
-  min-height: 48px;
+  min-height: 35px;
   flex: auto;
 }
 
 .obs-dock :is(.dock-key, .btn):hover:enabled { border-color: #858c92; background: #36393d; }
 .obs-dock :is(.dock-key, .btn):active:enabled { box-shadow: inset 0 1px 4px #1115; background: #1e2124; }
-.dock-buttons svg { color: #d1d5da; width: 18px; height: 18px; }
-.dock-keys + .dock-keys { margin-top: 9px; }
+.dock-buttons svg { color: #d1d5da; width: 15px; height: 15px; }
+.dock-keys + .dock-keys { margin-top: 5px; }
 .dock-keys .dock-key {
   flex: 1;
-  gap: 11px;
-  font-size: 21px;
+  gap: 7px;
+  font-size: 16px;
   letter-spacing: -.04em;
-  min-height: 57px;
+  min-height: 34px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -281,9 +238,9 @@
   display: inline-grid;
   place-items: center;
   letter-spacing: 0;
-  font: 650 12px var(--font-sans);
-  width: 22px;
-  height: 22px;
+  font: 650 11px var(--font-sans);
+  width: 18px;
+  height: 18px;
   background: var(--face);
   border-radius: 50%;
   color: #121416;
@@ -297,34 +254,12 @@
 }
 
 /* Gamepad */
-.dock-gamepad { padding-bottom: 12px; }
-.dock-cues { margin-top: 4px; }
-.dock-cues .dock-row { min-height: 39px; color: #cad0d5; }
-.dock-cues dt { gap: 11px; color: #f0f2f4; }
-.dock-cues dt span {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  font-weight: 610;
-  font-size: 12px;
-  color: #dfe2e6;
-  background: #2b2e32;
-  border: 1px solid #555a62;
-  box-shadow: inset 0 0 0 2px #17191c;
-}
-
-.dock-cues dt .dock-menu { height: 19px; border-radius: 6px; box-shadow: none; }
-.dock-menu svg { width: 15px; height: 15px; }
-.dock-invert-row { margin-top: 7px; border-top: 1px solid #ffffff0d; padding-top: 6px; }
-.dock-invert-row > .dock-text { margin: 0 0 0 -5px; }
+.dock-gamepad .dock-text { margin-right: 0; }
 .dock-switch {
   position: relative;
   cursor: pointer;
-  min-height: 44px;
-  gap: 8px;
+  min-height: 34px;
+  gap: 6px;
   font-size: 13px;
   font-weight: 510;
   padding-left: 6px;
@@ -351,23 +286,23 @@
 
 /* Library */
 .obs-dock .dock-book {
-  padding: 12px 13px;
+  padding: 5px 8px;
   width: 100%;
-  gap: 12px;
+  gap: 7px;
   border-radius: 9px;
   background: #202226;
   border: 1px solid #35383d;
   text-align: left;
   justify-content: flex-start;
-  min-height: 75px;
-  margin-top: 6px;
+  min-height: 40px;
+  margin-top: 4px;
 }
 
 .obs-dock .dock-book:hover:enabled { background: #292c30; }
-.dock-book > svg:first-child { width: 31px; height: 31px; color: #c2c9d1; stroke-width: 1.35; }
+.dock-book > svg:first-child { width: 18px; height: 18px; color: #c2c9d1; stroke-width: 1.35; }
 .dock-book > svg:last-child { color: var(--text-secondary); width: 16px; }
-.dock-book-date b { display: block; font-size: 15px; font-weight: 555; text-wrap: balance; }
-.dock-book-date small { display: block; font-size: 12px; color: var(--text-secondary); margin-top: 3px; font-variant-numeric: tabular-nums; }
+.dock-book-date b { display: block; font-size: 13px; font-weight: 555; }
+.dock-book-date small { display: block; font-size: 12px; color: var(--text-secondary); margin-top: 1px; font-variant-numeric: tabular-nums; }
 .dock-book-state { flex: none; color: var(--accent); font-weight: 530; font-size: 12px; gap: 4px; margin-left: auto; }
 .dock-book-state svg { width: 15px; }
 .dock-book-state[data-state="processing"] { color: #aad4ff; }
@@ -510,44 +445,11 @@
 .obs-controller-guide dt { font-weight: 600; }
 .obs-controller-guide dd { color: #cbd1d5; }
 
-@media (max-height: 869px) {
-  .dock-header { height: 56px; }
-  .dock-status { margin-top: 14px; min-height: 116px; }
-  .dock-section { padding-top: 8px; padding-bottom: 16px; }
-  .dock-section + .dock-section { padding-top: 8px; }
-  .dock-cues .dock-row { min-height: 35px; }
-  .dock-presets-heading { margin-top: 8px; }
-  .dock-gamepad { padding-bottom: 9px; }
-  .dock-invert-row { padding-top: 3px; }
-  .obs-dock .dock-book { margin-top: 3px; min-height: 70px; }
-}
-
-@media (max-width: 380px) {
-  .obs-dock { --pad: 13px; }
-  .dock-status-art { width: 80px; }
-  .dock-status-art svg { width: 79px; }
-  .dock-status { padding: 14px 12px; }
-  .dock-status[data-capture="saving"] .dock-status-copy { max-width: calc(100% - 62px); }
-  .dock-status strong { font-size: 22px; }
-  .dock-status p { font-size: 12px; }
-  .dock-buttons .dock-key { font-size: 13px; gap: 4px; }
-  .dock-keys .dock-key { gap: 6px; }
-  .dock-keys, .dock-buttons { gap: 6px; }
-  .obs-dock .dock-book { gap: 7px; padding: 9px 8px; }
-  .dock-book-date b { font-size: 14px; }
-  .dock-row .dock-text { font-size: 12px; }
-  .dock-book > svg:first-child { width: 24px; }
-  .dock-tabs button { font-size: 13px; gap: 4px; }
-  .dock-cues .dock-row { font-size: 13px; }
-}
-
 @media (max-width: 337px) {
-  .dock-status-art, .dock-book > svg:first-child, .dock-tabs svg { display: none; }
-  .dock-status[data-capture="saving"] .dock-status-copy { max-width: none; }
-  .dock-buttons .dock-key, .dock-keys .dock-key { flex-direction: column; min-height: 59px; gap: 3px; }
-  .dock-keys .dock-key { font-size: 17px; }
+  .obs-dock { --pad: 9px; }
+  .dock-tabs svg, .dock-book > svg:first-child { display: none; }
+  .dock-buttons .dock-key { gap: 4px; }
   .dock-book-date small { font-size: 11px; }
-  .obs-dock h2 { font-size: 16px; }
   .obs-controller-guide dl { grid-template-columns: 1fr; gap: 3px; }
   .obs-controller-guide dd { margin-bottom: 5px; }
 }

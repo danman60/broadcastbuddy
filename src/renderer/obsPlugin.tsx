@@ -49,7 +49,6 @@ const iconPaths = {
   down: 'm6 9 6 6 6-6',
   right: 'm9 6 6 6-6 6',
   book: 'M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14',
-  menu: 'M5 6h14M5 12h14M5 18h14',
   folder: 'M2 7V5q0-2 2-2h5l3 3h8q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7Zm0 3h20',
   film: 'M4.5 3h15A2.5 2.5 0 0 1 22 5.5v13A2.5 2.5 0 0 1 19.5 21h-15A2.5 2.5 0 0 1 2 18.5v-13A2.5 2.5 0 0 1 4.5 3Zm1.5 0v18M18 3v18M2 8h4m-4 4h4m-4 4h4m12-8h4m-4 4h4m-4 4h4M6 12h12',
   close: 'm6 6 12 12M6 18 18 6',
@@ -90,36 +89,12 @@ function CaptureSummary({ status, error }: { status: StationCaptureStatus | null
   return (
     <div className="dock-status" data-capture={capture} data-feed={error ? undefined : status?.feed}
       data-error={Boolean(error)} role="status">
-      <div className="dock-status-copy">
-        <div className="dock-feed">OBSBOT Tail 2 <span>{error ? 'Status unavailable' : status ? feedLabels[status.feed] : 'Connecting'}</span></div>
-        <strong>{capture ? photoCaptureLabel[capture] : error ? '4K capture status unavailable' : 'Reading capture status…'}</strong>
-        {battery === null && <p>Battery unavailable</p>}
-        {battery && <p>{[`Battery ${battery.percent}%`, power,
-          battery.temperatureC === undefined ? undefined : `${battery.temperatureC}°C`].filter(Boolean).join(' · ')}</p>}
-        {hint && <p>{hint}</p>}
-      </div>
-      <div className="dock-status-art" aria-hidden="true">
-        <svg viewBox="0 0 112 124">
-          <g transform="translate(7 26)">
-            <g transform="translate(36 0) rotate(14 28 34)" opacity=".42">
-              <rect width="56" height="68" rx="6" /><path d="M6 7h44v45H6z" />
-            </g>
-            <g transform="translate(20 3) rotate(1 28 34)" opacity=".8">
-              <rect width="56" height="68" rx="6" /><path d="M6 7h44v45H6z" />
-            </g>
-            <g transform="translate(6 9) rotate(-11 28 34)">
-              <rect className="dock-art-front" width="56" height="68" rx="6" />
-              <rect x="5.5" y="5.5" width="45" height="47" rx="2.5" />
-              <g transform="translate(28 29)">
-                <circle r="14" />
-                {[0, 60, 120, 180, 240, 300].map((angle) =>
-                  <path key={angle} transform={'rotate(' + angle + ')'} d="M-3.5-6.06H12.62" />)}
-              </g>
-              <path d="M7 60h13" opacity=".8" /><circle cx="48" cy="60" r="1.3" fill="currentColor" />
-            </g>
-          </g>
-        </svg>
-      </div>
+      <div className="dock-feed">Tail 2 <span>{error ? 'Status unavailable' : status ? feedLabels[status.feed] : 'Connecting'}</span></div>
+      <strong>{capture ? photoCaptureLabel[capture] : error ? '4K capture status unavailable' : 'Reading capture status…'}</strong>
+      {battery === null && <p>Battery unavailable</p>}
+      {battery && <p>{[`Battery ${battery.percent}%`, power,
+        battery.temperatureC === undefined ? undefined : `${battery.temperatureC}°C`].filter(Boolean).join(' · ')}</p>}
+      {hint && <p>{hint}</p>}
     </div>
   )
 }
@@ -167,7 +142,7 @@ function useTrackingStatus() {
   return { status, flash }
 }
 
-function TrackingZoomMenu({ observedZoom }: { observedZoom: TrackingZoom | null | undefined }) {
+function TrackingZoomMenu({ observedZoom, flash }: { observedZoom: TrackingZoom | null | undefined; flash: number }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [zoom, setZoom] = useState<TrackingZoom | null>(null)
   const [busy, setBusy] = useState(false)
@@ -190,9 +165,10 @@ function TrackingZoomMenu({ observedZoom }: { observedZoom: TrackingZoom | null 
 
   return (
     <>
-      <button className="dock-text" type="button" aria-haspopup="dialog" disabled={busy}
+      <button className="dock-zoom-menu" type="button" aria-haspopup="dialog" disabled={busy}
         onClick={() => { dialog.current?.showModal(); void refresh() }}>
-        Auto Zoom{selected && ` · ${selected}`} <Icon name="down" />
+        <span>Auto Zoom{selected && <strong key={flash} className={flash ? 'dock-zoom-confirmed' : undefined}>{selected}</strong>}</span>
+        <Icon name="down" />
       </button>
       <DockDialog id="dock-tracking-zoom" title="Auto Zoom" dialog={dialog}>
         <div className="dock-tracking-choices">
@@ -281,7 +257,7 @@ function MovementSpeeds() {
         dialog.current?.showModal()
         void request()
       }}>
-        <Icon name="sliders" />Movement speeds
+        <Icon name="sliders" />Speeds
       </button>
       <DockDialog id="dock-movement" title="Movement speeds" dialog={dialog}>
         <p>Both sticks pan. The left stick tilts and the right stick zooms.</p>
@@ -360,7 +336,6 @@ function ObsPlugin() {
   const openedBook = status?.books.find(({ id }) => id === openBookId)
   const { status: tracking, flash: zoomFlash } = useTrackingStatus()
   const trackingLabel = tracking === undefined ? 'Checking' : tracking.tracking === null ? 'Unavailable' : tracking.tracking ? 'On' : 'Off'
-  const zoomLabel = TRACKING_ZOOM_CHOICES.find(({ value }) => value === tracking?.zoom)?.label
 
   useEffect(() => {
     void control<string>('camera-host').then(setHost, (error: Error) => setSettingsNotice(error.message))
@@ -424,20 +399,15 @@ function ObsPlugin() {
   }
 
   return (
-    <main className="obs-dock">
+    <main className="obs-dock" aria-label="BroadcastBuddy">
       <header className="dock-header">
-        <h1>
-          <svg aria-hidden="true" viewBox="0 0 30 30"><path d="M5.3 6.4a13 13 0 0 0 0 17.2M24.7 6.4a13 13 0 0 1 0 17.2M9.1 9.5a8 8 0 0 0 0 11M20.9 9.5a8 8 0 0 1 0 11" />
-            <circle cx="15" cy="15" r="3.45" fill="currentColor" stroke="none" /></svg>
-          BroadcastBuddy
-        </h1>
+        <div className="dock-tracking-status" role="status" data-tracking={tracking?.tracking === true}>
+          <Icon name="track" /><span>Auto tracking <strong>{trackingLabel}</strong></span>
+        </div>
+        <TrackingZoomMenu observedZoom={tracking?.zoom} flash={zoomFlash} />
         <button type="button" className="dock-icon" aria-label="Camera and capture settings" aria-haspopup="dialog"
           onClick={() => settingsDialog.current?.showModal()}><Icon name="gear" /></button>
       </header>
-      <div className="dock-tracking-status" role="status" data-tracking={tracking?.tracking === true}>
-        <span><Icon name="track" />Auto tracking <strong>{trackingLabel}</strong></span>
-        {zoomLabel && <span key={zoomFlash} className={zoomFlash ? 'dock-zoom-confirmed' : undefined} aria-label={'Auto Zoom ' + zoomLabel}>{zoomLabel}</span>}
-      </div>
       <div className="dock-tabs" role="tablist" aria-label="BroadcastBuddy" onKeyDown={moveTabs}>
         <button type="button" id="camera-tab" ref={cameraTab} role="tab" aria-selected={!showControls}
           aria-controls="camera-panel" tabIndex={showControls ? -1 : 0} onClick={() => setShowControls(false)}>
@@ -454,8 +424,7 @@ function ObsPlugin() {
         <iframe ref={showFrame} src="/show-controls" title="BroadcastBuddy show controls" />
       </div>
       <div id="camera-panel" role="tabpanel" aria-labelledby="camera-tab" hidden={showControls}>
-        <section className="dock-section">
-          <div className="dock-row"><h2>Camera controls</h2><TrackingZoomMenu observedZoom={tracking?.zoom} /></div>
+        <section className="dock-section" aria-label="Camera controls">
           <div className="dock-buttons">
             <button type="button" className="dock-key" disabled={busy}
               onClick={() => void act(() => control('camera-home'), 'Home requested.')}><Icon name="home" />Home</button>
@@ -465,7 +434,7 @@ function ObsPlugin() {
               onClick={() => void act(() => control('tracking-off'), 'Auto tracking is off.')}><Icon name="stop" />Stop tracking</button>
           </div>
           <div className="dock-row dock-presets-heading">
-            <h3>Presets</h3>
+            <h2>Presets</h2>
             <button type="button" className="dock-text" aria-expanded={morePresets} aria-controls="more-presets"
               aria-label="Presets 5 to 8" onClick={() => setMorePresets((value) => !value)}>5–8 <Icon name="down" /></button>
           </div>
@@ -473,20 +442,8 @@ function ObsPlugin() {
           <div className="dock-keys" id="more-presets" hidden={!morePresets}>{[5, 6, 7, 8].map((preset) => presetButton(preset))}</div>
           <p className="dock-notice" role="status">{notice}</p>
         </section>
-        <section className="dock-section dock-gamepad">
-          <div className="dock-row">
-            <h2>Gamepad</h2>
-            <button type="button" className="dock-text" aria-haspopup="dialog" onClick={() => guideDialog.current?.showModal()}>
-              <Icon name="book" />Controller guide
-            </button>
-          </div>
-          <dl className="dock-cues">
-            <div className="dock-row"><dt><span aria-hidden="true">L</span>Left stick</dt><dd>Pan &amp; tilt</dd></div>
-            <div className="dock-row"><dt><span aria-hidden="true">R</span>Right stick</dt><dd>Pan &amp; zoom</dd></div>
-            <div className="dock-row"><dt><span className="dock-menu"><Icon name="menu" /></span>Menu / Start</dt><dd>Auto tracking</dd></div>
-            <div className="dock-row"><dt>LB / RB</dt><dd>Zoom tighter / wider</dd></div>
-          </dl>
-          <div className="dock-row dock-invert-row">
+        <section className="dock-section" aria-label="Gamepad">
+          <div className="dock-row dock-gamepad">
             <MovementSpeeds />
             <label className="dock-switch">
               Invert Y
@@ -494,6 +451,8 @@ function ObsPlugin() {
                 disabled={inverted === null || savingInvert} onChange={(event) => void saveInvert(event.target.checked)} />
               <span aria-hidden="true" />
             </label>
+            <button type="button" className="dock-text" aria-label="Controller guide" aria-haspopup="dialog"
+              onClick={() => guideDialog.current?.showModal()}><Icon name="book" />Guide</button>
           </div>
         </section>
         <section className="dock-section">
