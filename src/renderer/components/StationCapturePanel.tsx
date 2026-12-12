@@ -108,7 +108,9 @@ export function FlipBookPlayer({ book, client, browseUrl }: { book: FlipBook; cl
   )
 }
 
-export function useStationCapture(client: StationCaptureClient) {
+export type StationCaptureSettingsClient = Pick<StationCaptureClient, 'stationStatus' | 'stationConfigure' | 'stationChooseFolder'>
+
+export function useStationCapture(client: Pick<StationCaptureSettingsClient, 'stationStatus'>) {
   const [config, setConfig] = useState(DEFAULT_STATION_CAPTURE)
   const [status, setStatus] = useState<StationCaptureStatus | null>(null)
   const [statusError, setStatusError] = useState('')
@@ -157,7 +159,7 @@ export function useStationCapture(client: StationCaptureClient) {
 }
 
 export function StationCaptureSettingsFields({ client, capture }: {
-  client: StationCaptureClient
+  client: StationCaptureSettingsClient
   capture: ReturnType<typeof useStationCapture>
 }) {
   const { config, setConfig, status, statusError, busy, writing, act } = capture

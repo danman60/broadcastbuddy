@@ -78,7 +78,7 @@
 .obs-dock h2 { font-size: 14px; font-weight: 610; letter-spacing: -.02em; }
 
 .dock-header, .dock-row, .dock-feed, .dock-buttons, .dock-keys,
-.dock-tracking-status, .dock-switch, .dock-book-state {
+.dock-tracking-status, .dock-switch {
   display: flex;
   align-items: center;
 }
@@ -286,30 +286,6 @@
 .dock-switch input:checked + span::after { background: #123226; transform: translateX(13px); }
 .dock-switch:has(:disabled) { opacity: .65; cursor: wait; }
 
-/* Library */
-.obs-dock .dock-book {
-  padding: 5px 8px;
-  width: 100%;
-  gap: 7px;
-  border-radius: 9px;
-  background: #202226;
-  border: 1px solid #35383d;
-  text-align: left;
-  justify-content: flex-start;
-  min-height: 40px;
-  margin-top: 4px;
-}
-
-.obs-dock .dock-book:hover:enabled { background: #292c30; }
-.dock-book > svg:first-child { width: 18px; height: 18px; color: #c2c9d1; stroke-width: 1.35; }
-.dock-book > svg:last-child { color: var(--text-secondary); width: 16px; }
-.dock-book-date b { display: block; font-size: 13px; font-weight: 555; }
-.dock-book-date small { display: block; font-size: 12px; color: var(--text-secondary); margin-top: 1px; font-variant-numeric: tabular-nums; }
-.dock-book-state { flex: none; color: var(--accent); font-weight: 530; font-size: 12px; gap: 4px; margin-left: auto; }
-.dock-book-state svg { width: 15px; }
-.dock-book-state[data-state="processing"] { color: #aad4ff; }
-.dock-book-state[data-state="failed"] { color: var(--danger); }
-
 /* Native dialogs keep keyboard focus inside the open task. */
 .obs-dock dialog {
   background: #1d2023;
@@ -359,13 +335,6 @@
 .obs-dock .station-folder { flex-direction: column; align-items: stretch; }
 .obs-dock .station-folder .settings-field { flex: auto; }
 .obs-dock .station-folder button { align-self: stretch; }
-.obs-dock .station-player { grid-template-columns: minmax(0, 1fr); }
-.obs-dock .station-player video { border-radius: 7px; }
-.obs-dock .station-player input[type="range"] { padding: 0; min-height: 36px; }
-.obs-dock .station-player output { font-size: 13px; }
-.obs-dock .station-save-photo { flex-basis: 100%; }
-.obs-dock dialog .dock-book-filename { font-size: 13px; margin-top: 0; }
-#dock-flip-book { width: min(650px, 95vw); }
 
 /* Use native ranges so keyboard steps and assistive technology share the same values. */
 .dock-motion { min-width: 0; border: 0; margin-top: 16px; }
@@ -449,9 +418,8 @@
 
 @media (max-width: 337px) {
   .obs-dock { --pad: 9px; }
-  .dock-tabs svg, .dock-book > svg:first-child { display: none; }
+  .dock-tabs svg { display: none; }
   .dock-buttons .dock-key { gap: 4px; }
-  .dock-book-date small { font-size: 11px; }
   .obs-controller-guide dl { grid-template-columns: 1fr; gap: 3px; }
   .obs-controller-guide dd { margin-bottom: 5px; }
 }

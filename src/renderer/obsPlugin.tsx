@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { createRoot } from 'react-dom/client'
-import { TRACKING_ZOOM_CHOICES, type CameraBatteryStatus, type StationCaptureClient, type TrackingZoom } from '../shared/obsPlugin'
-import type { FlipBook, StationCaptureStatus } from '../shared/stationCapture'
+import { TRACKING_ZOOM_CHOICES, type CameraBatteryStatus, type TrackingZoom } from '../shared/obsPlugin'
+import type { StationCaptureStatus } from '../shared/stationCapture'
 import { XBOX_MOTION_LIMITS, type XboxMotionSpeeds } from '../shared/xboxMotion'
 import {
-  FlipBookPlayer, photoCaptureLabel, StationCaptureSettingsFields, useStationCapture,
+  photoCaptureLabel, StationCaptureSettingsFields, useStationCapture, type StationCaptureSettingsClient,
 } from './components/StationCapturePanel'
 import './styles/global.css'
 import './styles/settings.css'
@@ -28,13 +28,10 @@ async function control<T>(action: string, params: object = {}): Promise<T> {
   return body.result
 }
 
-const client: StationCaptureClient = {
+const client: StationCaptureSettingsClient = {
   stationStatus: () => control('status'),
   stationConfigure: (config) => control('configure', { config }),
   stationChooseFolder: () => control('choose-folder'),
-  stationOpenFolder: () => control('open-folder'),
-  stationRetry: (id) => control('retry', { id }),
-  stationSavePhoto: (id, frame) => control('save-photo', { id, frame }),
 }
 
 const presets = ['A', 'B', 'X', 'Y'] as const
@@ -47,10 +44,7 @@ const iconPaths = {
   track: 'M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3m-8 0H5a2 2 0 0 1-2-2v-3 M16.5 12a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0Z',
   stop: 'M7 4.5h10a2.5 2.5 0 0 1 2.5 2.5v10a2.5 2.5 0 0 1-2.5 2.5H7A2.5 2.5 0 0 1 4.5 17V7A2.5 2.5 0 0 1 7 4.5Z',
   down: 'm6 9 6 6 6-6',
-  right: 'm9 6 6 6-6 6',
   book: 'M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14',
-  folder: 'M2 7V5q0-2 2-2h5l3 3h8q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7Zm0 3h20',
-  film: 'M4.5 3h15A2.5 2.5 0 0 1 22 5.5v13A2.5 2.5 0 0 1 19.5 21h-15A2.5 2.5 0 0 1 2 18.5v-13A2.5 2.5 0 0 1 4.5 3Zm1.5 0v18M18 3v18M2 8h4m-4 4h4m-4 4h4m12-8h4m-4 4h4m-4 4h4M6 12h12',
   close: 'm6 6 12 12M6 18 18 6',
   check: 'm4 12 5 5L20 6',
 }
@@ -69,8 +63,7 @@ const feedLabels: Record<StationCaptureStatus['feed'], string> = {
 
 function CaptureSummary({ status, error }: { status: StationCaptureStatus | null; error: string }) {
   const capture = error ? undefined : status?.photoCapture
-  const hint = error || status?.feedNotice ||
-    (capture === 'saving' ? 'Build flipbooks after recording.' : '')
+  const hint = error || status?.feedNotice
   const [battery, setBattery] = useState<CameraBatteryStatus | null>()
   useEffect(() => {
     let mounted = true
@@ -99,15 +92,14 @@ function CaptureSummary({ status, error }: { status: StationCaptureStatus | null
   )
 }
 
-function DockDialog({ id, title, dialog, children, onClose }: {
+function DockDialog({ id, title, dialog, children }: {
   id: string
   title: string
   dialog: RefObject<HTMLDialogElement>
   children: ReactNode
-  onClose?: () => void
 }) {
   return (
-    <dialog id={id} ref={dialog} onClose={onClose} aria-labelledby={id + '-title'}>
+    <dialog id={id} ref={dialog} aria-labelledby={id + '-title'}>
       <div className="dock-row dock-dialog-title">
         <h2 id={id + '-title'}>{title}</h2>
         <button type="button" className="dock-icon" aria-label="Close" onClick={() => dialog.current?.close()}>
@@ -300,23 +292,9 @@ function MovementSpeeds() {
   )
 }
 
-const bookStates: Record<FlipBook['state'], string> = {
-  ready: 'Ready',
-  deferred: 'Saved for later',
-  processing: 'Building',
-  failed: 'Failed',
-}
-
-const bookDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
-
-function formatBookDate(startedAt: number): string {
-  const date = new Date(startedAt)
-  return Number.isNaN(date.getTime()) ? 'OBS recording' : bookDate.format(date)
-}
-
 function ObsPlugin() {
   const capture = useStationCapture(client)
-  const { status, statusError, writing, notice: captureNotice, busy: captureBusy, act: captureAction } = capture
+  const { status, statusError, writing, notice: captureNotice } = capture
   const [host, setHost] = useState('')
   const [notice, setNotice] = useState('')
   const [settingsNotice, setSettingsNotice] = useState('')
@@ -326,14 +304,11 @@ function ObsPlugin() {
   const [showControls, setShowControls] = useState(false)
   const [showAlerts, setShowAlerts] = useState(0)
   const [morePresets, setMorePresets] = useState(false)
-  const [openBookId, setOpenBookId] = useState<string | null>(null)
   const showFrame = useRef<HTMLIFrameElement>(null)
   const cameraTab = useRef<HTMLButtonElement>(null)
   const showTab = useRef<HTMLButtonElement>(null)
   const settingsDialog = useRef<HTMLDialogElement>(null)
   const guideDialog = useRef<HTMLDialogElement>(null)
-  const bookDialog = useRef<HTMLDialogElement>(null)
-  const openedBook = status?.books.find(({ id }) => id === openBookId)
   const { status: tracking, flash: zoomFlash } = useTrackingStatus()
   const trackingLabel = tracking === undefined ? 'Checking' : tracking.tracking === null ? 'Unavailable' : tracking.tracking ? 'On' : 'Off'
 
@@ -455,31 +430,6 @@ function ObsPlugin() {
               onClick={() => guideDialog.current?.showModal()}><Icon name="book" />Guide</button>
           </div>
         </section>
-        <section className="dock-section">
-          <div className="dock-row">
-            <h2>Flip books</h2>
-            {status?.directory && <button type="button" className="dock-text" disabled={captureBusy}
-              onClick={() => void captureAction(() => client.stationOpenFolder())}><Icon name="folder" />Open folder</button>}
-          </div>
-          {status?.books.map((book) => (
-            <button key={book.id} type="button" className="dock-book" aria-haspopup="dialog" onClick={() => {
-              setOpenBookId(book.id)
-              bookDialog.current?.showModal()
-            }}>
-              <Icon name="film" />
-              <span className="dock-book-date">
-                <b>{formatBookDate(book.startedAt)}</b>
-                {book.frames !== undefined && <small>{book.frames.toLocaleString()} frames</small>}
-              </span>
-              <span className="dock-book-state" data-state={book.state}>
-                {book.state === 'ready' && <Icon name="check" />}{bookStates[book.state]}
-              </span>
-              <Icon name="right" />
-            </button>
-          ))}
-          {status && status.books.length === 0 && <p className="dock-empty">Finished OBS recordings will appear here.</p>}
-          <p className="dock-notice" role="status">{captureNotice}</p>
-        </section>
       </div>
 
       <DockDialog id="dock-controller-guide" title="Controller guide" dialog={guideDialog}>
@@ -506,33 +456,6 @@ function ObsPlugin() {
         </div>
         <p className="dock-notice" role="status">{settingsNotice}</p>
         <p className="dock-notice" role="status">{captureNotice}</p>
-      </DockDialog>
-      <DockDialog id="dock-flip-book" title={openedBook ? formatBookDate(openedBook.startedAt) : 'Flip book'}
-        dialog={bookDialog} onClose={() => setOpenBookId(null)}>
-        {openedBook ? (
-          <>
-            <p className="dock-book-filename">{openedBook.obsRecording.split(/[/\\]/).pop()}</p>
-            {openedBook.captureNotice && <p role="status">{openedBook.captureNotice}</p>}
-            {openedBook.state === 'ready' && <FlipBookPlayer key={openedBook.id} book={openedBook} client={client}
-              browseUrl={'/media/' + encodeURIComponent(openedBook.id) + '?key=' + key} />}
-            {openedBook.state === 'processing' && <p role="status">Preparing the 60 fps browse copy…</p>}
-            {openedBook.state === 'deferred' && <>
-              <button type="button" className="dock-key" disabled={captureBusy || status?.recording}
-                onClick={() => void captureAction(() => client.stationRetry(openedBook.id), 'Flipbook build requested.')}>
-                Build flipbook
-              </button>
-              <p className="dock-notice" role="status">{captureNotice}</p>
-            </>}
-            {openedBook.state === 'failed' && <>
-              <p role="status">{openedBook.error || 'The flip book could not be built.'}</p>
-              {openedBook.retryable !== false && <button type="button" className="dock-key" disabled={captureBusy}
-                onClick={() => void captureAction(() => client.stationRetry(openedBook.id), 'Flip book retry requested.')}>
-                Retry flip book
-              </button>}
-              <p className="dock-notice" role="status">{captureNotice}</p>
-            </>}
-          </>
-        ) : <p>The flip book is no longer available.</p>}
       </DockDialog>
     </main>
   )
