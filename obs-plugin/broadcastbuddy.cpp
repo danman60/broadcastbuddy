@@ -218,6 +218,24 @@ void stop_timer()
   timer = 0;
 }
 
+bool show_attached_dock(QCefWidget *widget)
+{
+  const auto window = symbol<void *(*)(const void *)>(L"Qt6Widgets.dll", "?window@QWidget@@QEBAPEAV1@XZ");
+  const auto dock_type = symbol<const void *>(L"Qt6Widgets.dll", "?staticMetaObject@QDockWidget@@2UQMetaObject@@B");
+  const auto cast = symbol<void *(*)(const void *, void *)>(L"Qt6Core.dll", "?cast@QMetaObject@@QEBAPEAVQObject@@PEAV2@@Z");
+  const auto set_floating = symbol<void (*)(void *, bool)>(L"Qt6Widgets.dll", "?setFloating@QDockWidget@@QEAAX_N@Z");
+  const auto is_floating = symbol<bool (*)(const void *)>(L"Qt6Widgets.dll", "?isFloating@QDockWidget@@QEBA_NXZ");
+  const auto show = symbol<void (*)(void *)>(L"Qt6Widgets.dll", "?show@QWidget@@QEAAXXZ");
+  if (!window || !dock_type || !cast || !set_floating || !is_floating || !show) return false;
+  auto *dock = cast(dock_type, window(widget));
+  if (!dock) return false;
+
+  // OBS registers this late-created dock hidden and floating by default.
+  set_floating(dock, false);
+  show(dock);
+  return !is_floating(dock);
+}
+
 void CALLBACK attach_when_ready(HWND, UINT, UINT_PTR, DWORD)
 {
   if (++attempts > 40) {
@@ -248,7 +266,10 @@ void CALLBACK attach_when_ready(HWND, UINT, UINT_PTR, DWORD)
       min_size(widget, 330, 480);
   }
   dock_added = widget && add(dock_id, "BroadcastBuddy", widget);
-  log(dock_added ? "Dock registered." : "OBS could not register the dock.");
+  if (dock_added)
+    log(show_attached_dock(widget) ? "Dock attached to OBS." : "Dock registered in the Docks menu.");
+  else
+    log("OBS could not register the dock.");
 }
 
 void start(void *)
