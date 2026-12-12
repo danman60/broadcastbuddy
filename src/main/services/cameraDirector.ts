@@ -28,7 +28,7 @@ import * as os from 'os'
 import { createLogger } from '../logger'
 import * as settings from './settings'
 import type { AppSettings } from '../../shared/types'
-import type { CameraBatteryStatus } from '../../shared/obsPlugin'
+import { isTrackingZoom, type CameraBatteryStatus, type TrackingZoom } from '../../shared/obsPlugin'
 
 const logger = createLogger('camera')
 
@@ -256,6 +256,29 @@ export async function readTail2Battery(): Promise<CameraBatteryStatus | null> {
     }
   } catch {
     return null
+  }
+}
+
+export async function cameraTrackingZoom(next?: TrackingZoom): Promise<TrackingZoom | null> {
+  const configured = settings.getAll()
+  const host = resolveProgramCameraHost(configured)
+  if (!host || !/^[a-z0-9][a-z0-9.-]{0,252}$/i.test(host)) throw new Error('Connect the Tail 2 to adjust Auto Zoom.')
+
+  const url = `http://${host}:${resolvePort(configured)}/camera/sdk/ai/human/zoomtype`
+  const options = { redirect: 'error', signal: AbortSignal.timeout(3_000) } as const
+  try {
+    if (next !== undefined) {
+      const write = await fetch(url, { ...options, method: 'PUT',
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: next }) })
+      if (!write.ok) throw new Error(`Camera returned ${write.status}`)
+    }
+    const read = await fetch(url, options)
+    if (!read.ok) throw new Error(`Camera returned ${read.status}`)
+    const body = await read.json() as { type?: unknown } | null
+    if (next !== undefined && body?.type !== next) throw new Error('Auto Zoom readback disagreed')
+    return isTrackingZoom(body?.type) ? body.type : null
+  } catch {
+    throw new Error(next === undefined ? 'The Tail 2 Auto Zoom setting is unavailable.' : 'The Tail 2 did not confirm the Auto Zoom change.')
   }
 }
 

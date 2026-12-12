@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { createRoot } from 'react-dom/client'
-import type { CameraBatteryStatus, StationCaptureClient } from '../shared/obsPlugin'
+import { TRACKING_ZOOM_CHOICES, type CameraBatteryStatus, type StationCaptureClient, type TrackingZoom } from '../shared/obsPlugin'
 import type { FlipBook, StationCaptureStatus } from '../shared/stationCapture'
 import { XBOX_MOTION_LIMITS, type XboxMotionSpeeds } from '../shared/xboxMotion'
 import {
@@ -141,6 +141,47 @@ function DockDialog({ id, title, dialog, children, onClose }: {
       </div>
       {children}
     </dialog>
+  )
+}
+
+function TrackingZoomMenu() {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [zoom, setZoom] = useState<TrackingZoom | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const selected = TRACKING_ZOOM_CHOICES.find((choice) => choice.value === zoom)?.label
+
+  async function refresh(next?: TrackingZoom): Promise<void> {
+    setBusy(true)
+    setError('')
+    try {
+      setZoom(await control<TrackingZoom | null>('tracking-zoom', next === undefined ? {} : { zoom: next }))
+      if (next !== undefined) dialog.current?.close()
+    } catch (failure) {
+      setError((failure as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <button className="dock-text" type="button" aria-haspopup="dialog" disabled={busy}
+        onClick={() => { dialog.current?.showModal(); void refresh() }}>
+        Auto Zoom{selected && ` · ${selected}`} <Icon name="down" />
+      </button>
+      <DockDialog id="dock-tracking-zoom" title="Auto Zoom" dialog={dialog}>
+        <div className="dock-tracking-choices">
+          {TRACKING_ZOOM_CHOICES.map(({ value, label }) => (
+            <button key={value} type="button" className="dock-key dock-tracking-choice"
+              aria-pressed={zoom === value} disabled={busy} onClick={() => void refresh(value)}>
+              {label}{zoom === value && <Icon name="check" />}
+            </button>
+          ))}
+        </div>
+        {error && <p className="dock-notice" role="alert">{error}</p>}
+      </DockDialog>
+    </>
   )
 }
 
@@ -382,7 +423,7 @@ function ObsPlugin() {
       </div>
       <div id="camera-panel" role="tabpanel" aria-labelledby="camera-tab" hidden={showControls}>
         <section className="dock-section">
-          <div className="dock-row"><h2>Camera controls</h2></div>
+          <div className="dock-row"><h2>Camera controls</h2><TrackingZoomMenu /></div>
           <div className="dock-buttons">
             <button type="button" className="dock-key" disabled={busy}
               onClick={() => void act(() => control('camera-home'), 'Home requested.')}><Icon name="home" />Home</button>

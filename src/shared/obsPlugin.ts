@@ -7,6 +7,19 @@ export interface CameraBatteryStatus {
   charging?: boolean
 }
 
+export const TRACKING_ZOOM_CHOICES = [
+  { value: 'normal', label: 'Fixed zoom' },
+  { value: 'fullBody', label: 'Full body' },
+  { value: 'P16', label: 'Wide' },
+  { value: 'P24', label: 'Widest' },
+] as const
+
+export type TrackingZoom = (typeof TRACKING_ZOOM_CHOICES)[number]['value']
+
+export function isTrackingZoom(value: unknown): value is TrackingZoom {
+  return TRACKING_ZOOM_CHOICES.some((choice) => choice.value === value)
+}
+
 export interface StationCaptureClient {
   stationStatus(): Promise<{ config?: StationCaptureSettings; status: StationCaptureStatus }>
   stationConfigure(config: StationCaptureSettings): Promise<void>

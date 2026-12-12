@@ -375,6 +375,17 @@
 .dock-dialog-title .dock-icon { margin-right: -8px; }
 .obs-dock dialog p:not(:empty) { color: #cbd1d5; line-height: 1.55; margin: 8px 0; }
 .obs-dock dialog .dock-key, .obs-dock dialog .btn { padding: 6px 10px; min-height: 44px; }
+.dock-tracking-choices { display: grid; gap: 6px; }
+.obs-dock dialog .dock-tracking-choice {
+  justify-content: space-between;
+  padding-inline: 13px;
+  text-align: left;
+}
+.obs-dock .dock-tracking-choice[aria-pressed="true"] {
+  border-color: #537066;
+  background: #263b33;
+  color: var(--accent);
+}
 .obs-dock dialog .btn-primary:enabled { background: var(--accent); color: #10261c; border-color: var(--accent); }
 .obs-dock dialog .btn-primary:enabled:hover { background: #adf7da; }
 .dock-settings-form { display: grid; gap: 8px; margin-bottom: 16px; }

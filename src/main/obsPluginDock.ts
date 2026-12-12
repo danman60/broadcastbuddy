@@ -14,7 +14,8 @@ import { defaultXboxMotionSpeeds, isXboxMotionSpeeds } from '../shared/xboxMotio
 import { createLogger } from './logger'
 import { getStationCaptureStatus, configureStationCapture, refreshStationPreview, retryBook, saveFrame, type StationFeedRoute } from './services/stationCapture'
 import { PACED_SOURCE_KIND } from './services/stationMedia'
-import { goHomeViaCamera, readTail2Battery, recallCameraPreset, resetCameraConnection, setCameraAutoMode } from './services/cameraDirector'
+import { cameraTrackingZoom, goHomeViaCamera, readTail2Battery, recallCameraPreset, resetCameraConnection, setCameraAutoMode } from './services/cameraDirector'
+import { isTrackingZoom } from '../shared/obsPlugin'
 import { chooseCaptureFolder, openCaptureFolder, serveBrowseCopy } from './stationCaptureIpc'
 import * as obs from './services/obsConnection'
 import * as settings from './services/settings'
@@ -238,11 +239,16 @@ export function startObsPluginDock(session: ObsPluginSession, showCompanion: () 
   dock.post('/control/:action', express.json({ limit: '8kb' }), async (req, res) => {
     if (!valid(req.get('Authorization')?.slice(7))) { res.sendStatus(401); return }
     try {
-      const { config, id, frame, preset, host, inverted, speeds } = req.body ?? {}
+      const { config, id, frame, preset, host, inverted, speeds, zoom } = req.body ?? {}
       let result: unknown = null
       switch (req.params.action) {
         case 'status': result = { config: settings.get('stationCapture'), status: getStationCaptureStatus() }; break
         case 'camera-battery': result = await readTail2Battery(); break
+        case 'tracking-zoom': {
+          if (zoom !== undefined && !isTrackingZoom(zoom)) throw new Error('Choose a supported Auto Zoom level.')
+          result = await cameraTrackingZoom(zoom)
+          break
+        }
         case 'configure': configureStationCapture(config); break
         case 'choose-folder': result = await chooseCaptureFolder(); break
         case 'open-folder': await openCaptureFolder(); break
