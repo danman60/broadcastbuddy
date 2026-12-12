@@ -14,7 +14,7 @@ import { defaultXboxMotionSpeeds, isXboxMotionSpeeds } from '../shared/xboxMotio
 import { createLogger } from './logger'
 import { getStationCaptureStatus, configureStationCapture, refreshStationPreview, retryBook, saveFrame, type StationFeedRoute } from './services/stationCapture'
 import { PACED_SOURCE_KIND } from './services/stationMedia'
-import { cameraTrackingZoom, goHomeViaCamera, readTail2Battery, recallCameraPreset, resetCameraConnection, setCameraAutoMode } from './services/cameraDirector'
+import { cameraTrackingState, cameraTrackingZoom, goHomeViaCamera, readTail2Battery, recallCameraPreset, resetCameraConnection } from './services/cameraDirector'
 import { isTrackingZoom } from '../shared/obsPlugin'
 import { chooseCaptureFolder, openCaptureFolder, serveBrowseCopy } from './stationCaptureIpc'
 import * as obs from './services/obsConnection'
@@ -244,6 +244,11 @@ export function startObsPluginDock(session: ObsPluginSession, showCompanion: () 
       switch (req.params.action) {
         case 'status': result = { config: settings.get('stationCapture'), status: getStationCaptureStatus() }; break
         case 'camera-battery': result = await readTail2Battery(); break
+        case 'tracking-status': {
+          const [tracking, zoom] = await Promise.all([cameraTrackingState(), cameraTrackingZoom().catch(() => null)])
+          result = { tracking, zoom }
+          break
+        }
         case 'tracking-zoom': {
           if (zoom !== undefined && !isTrackingZoom(zoom)) throw new Error('Choose a supported Auto Zoom level.')
           result = await cameraTrackingZoom(zoom)
@@ -304,8 +309,11 @@ export function startObsPluginDock(session: ObsPluginSession, showCompanion: () 
           if (!Number.isInteger(preset) || preset < 1 || preset > 8) throw new Error('Choose a preset from 1 to 8.')
           recallCameraPreset(preset)
           break
-        case 'tracking-on': await setCameraAutoMode(true); break
-        case 'tracking-off': await setCameraAutoMode(false); break
+        case 'tracking-on':
+        case 'tracking-off':
+          result = await cameraTrackingState(req.params.action === 'tracking-on')
+          if (result === null) throw new Error('Connect the Tail 2 to change Auto tracking.')
+          break
         case 'obs-source': await addCameraSource(); break
         case 'open-companion': openCompanion(); break
         default: res.sendStatus(404); return

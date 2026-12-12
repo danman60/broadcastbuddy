@@ -272,6 +272,8 @@ contextBridge.exposeInMainWorld('api', {
     ipcRenderer.invoke(IPC.CAMERA_ZOOM_VELOCITY, args),
   cameraSetAiEnable: (args: { on: boolean }): Promise<{ ok: boolean }> =>
     ipcRenderer.invoke(IPC.CAMERA_SET_AI_ENABLE, args),
+  cameraToggleTracking: (): Promise<boolean | null> => ipcRenderer.invoke(IPC.CAMERA_TOGGLE_TRACKING),
+  cameraStepTrackingZoom: (step: -1 | 1): Promise<void> => ipcRenderer.invoke(IPC.CAMERA_STEP_TRACKING_ZOOM, step),
   cameraGetState: (): Promise<{
     ok: boolean
     reachable: boolean

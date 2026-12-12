@@ -349,11 +349,22 @@ function CameraPanelActive(): React.ReactElement {
   // follow gate) so the dashboard button stays in sync with the Settings "Auto Mode"
   // checkbox — picking AUTO here is what lets routine changes command the camera.
   const toggleAi = useCallback(async () => {
+    if (!useStore.getState().settings?.cameraHost2?.trim()) {
+      try {
+        const next = await window.api.cameraToggleTracking()
+        if (next === null) return
+        aiEnabledRef.current = next
+        setAiEnabled(next)
+        setSettings(await window.api.settingsGet())
+      } catch (error) {
+        console.warn('[pad] Auto tracking:', error)
+      }
+      return
+    }
     const next = !aiEnabledRef.current
     aiEnabledRef.current = next
     setAiEnabled(next)
-    if (useStore.getState().settings?.cameraHost2?.trim()) await window.api.cameraSetAiEnable({ on: next })
-    else await window.api.cameraSetAiEnableFor({ camera: 1, on: next })
+    await window.api.cameraSetAiEnable({ on: next })
     const updated = await window.api.settingsSet('cameraAutoMode', next)
     setSettings(updated)
     // AUTO tracks whoever is framed right now — no routine re-apply, which snapped to the

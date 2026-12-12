@@ -20,7 +20,7 @@ async function control<T>(action: string, params: object = {}): Promise<T> {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
     body: JSON.stringify(params),
-    signal: action === 'status' ? AbortSignal.timeout(10_000) : undefined,
+    signal: action === 'status' || action === 'tracking-status' ? AbortSignal.timeout(10_000) : undefined,
   })
   if (response.status === 401) throw new Error('Reopen OBS to reconnect this dock.')
   const body = await response.json()
@@ -144,12 +144,36 @@ function DockDialog({ id, title, dialog, children, onClose }: {
   )
 }
 
-function TrackingZoomMenu() {
+type TrackingStatus = { tracking: boolean | null; zoom: TrackingZoom | null }
+
+function useTrackingStatus() {
+  const [status, setStatus] = useState<TrackingStatus>()
+  const [flash, setFlash] = useState(0)
+  useEffect(() => {
+    let mounted = true
+    let timer: ReturnType<typeof setTimeout>
+    let previousZoom: TrackingZoom | null = null
+    async function refresh(): Promise<void> {
+      const next = await control<TrackingStatus>('tracking-status').catch(() => ({ tracking: null, zoom: null }))
+      if (!mounted) return
+      if (next.zoom && previousZoom && next.zoom !== previousZoom) setFlash((value) => value + 1)
+      previousZoom = next.zoom
+      setStatus(next)
+      timer = setTimeout(() => void refresh(), 1_000)
+    }
+    void refresh()
+    return () => { mounted = false; clearTimeout(timer) }
+  }, [])
+  return { status, flash }
+}
+
+function TrackingZoomMenu({ observedZoom }: { observedZoom: TrackingZoom | null | undefined }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [zoom, setZoom] = useState<TrackingZoom | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const selected = TRACKING_ZOOM_CHOICES.find((choice) => choice.value === zoom)?.label
+  useEffect(() => { if (observedZoom !== undefined) setZoom(observedZoom) }, [observedZoom])
 
   async function refresh(next?: TrackingZoom): Promise<void> {
     setBusy(true)
@@ -199,6 +223,7 @@ function XboxControllerGuide() {
         <dt>Left stick</dt><dd>Pan and tilt. Invert Y reverses tilt.</dd>
         <dt>Right stick</dt><dd>Pan left or right. Push up to zoom in and down to zoom out.</dd>
         <dt>Menu / Start</dt><dd>Toggle Auto tracking.</dd>
+        <dt>LB / RB</dt><dd>Step Auto Zoom tighter or wider.</dd>
         <dt>Presets</dt><dd>A, B, X and Y recall presets 1, 2, 3 and 4.</dd>
       </dl>
       <p>On a Logitech F310, turn Mode off if the left stick acts like the D-pad.</p>
@@ -333,6 +358,9 @@ function ObsPlugin() {
   const guideDialog = useRef<HTMLDialogElement>(null)
   const bookDialog = useRef<HTMLDialogElement>(null)
   const openedBook = status?.books.find(({ id }) => id === openBookId)
+  const { status: tracking, flash: zoomFlash } = useTrackingStatus()
+  const trackingLabel = tracking === undefined ? 'Checking' : tracking.tracking === null ? 'Unavailable' : tracking.tracking ? 'On' : 'Off'
+  const zoomLabel = TRACKING_ZOOM_CHOICES.find(({ value }) => value === tracking?.zoom)?.label
 
   useEffect(() => {
     void control<string>('camera-host').then(setHost, (error: Error) => setSettingsNotice(error.message))
@@ -406,6 +434,10 @@ function ObsPlugin() {
         <button type="button" className="dock-icon" aria-label="Camera and capture settings" aria-haspopup="dialog"
           onClick={() => settingsDialog.current?.showModal()}><Icon name="gear" /></button>
       </header>
+      <div className="dock-tracking-status" role="status" data-tracking={tracking?.tracking === true}>
+        <span><Icon name="track" />Auto tracking <strong>{trackingLabel}</strong></span>
+        {zoomLabel && <span key={zoomFlash} className={zoomFlash ? 'dock-zoom-confirmed' : undefined} aria-label={'Auto Zoom ' + zoomLabel}>{zoomLabel}</span>}
+      </div>
       <div className="dock-tabs" role="tablist" aria-label="BroadcastBuddy" onKeyDown={moveTabs}>
         <button type="button" id="camera-tab" ref={cameraTab} role="tab" aria-selected={!showControls}
           aria-controls="camera-panel" tabIndex={showControls ? -1 : 0} onClick={() => setShowControls(false)}>
@@ -423,14 +455,14 @@ function ObsPlugin() {
       </div>
       <div id="camera-panel" role="tabpanel" aria-labelledby="camera-tab" hidden={showControls}>
         <section className="dock-section">
-          <div className="dock-row"><h2>Camera controls</h2><TrackingZoomMenu /></div>
+          <div className="dock-row"><h2>Camera controls</h2><TrackingZoomMenu observedZoom={tracking?.zoom} /></div>
           <div className="dock-buttons">
             <button type="button" className="dock-key" disabled={busy}
               onClick={() => void act(() => control('camera-home'), 'Home requested.')}><Icon name="home" />Home</button>
             <button type="button" className="dock-key" disabled={busy}
-              onClick={() => void act(() => control('tracking-on'), 'Auto tracking requested.')}><Icon name="track" />Track</button>
+              onClick={() => void act(() => control('tracking-on'), 'Auto tracking is on.')}><Icon name="track" />Track</button>
             <button type="button" className="dock-key" disabled={busy}
-              onClick={() => void act(() => control('tracking-off'), 'Stop tracking requested.')}><Icon name="stop" />Stop tracking</button>
+              onClick={() => void act(() => control('tracking-off'), 'Auto tracking is off.')}><Icon name="stop" />Stop tracking</button>
           </div>
           <div className="dock-row dock-presets-heading">
             <h3>Presets</h3>
@@ -452,6 +484,7 @@ function ObsPlugin() {
             <div className="dock-row"><dt><span aria-hidden="true">L</span>Left stick</dt><dd>Pan &amp; tilt</dd></div>
             <div className="dock-row"><dt><span aria-hidden="true">R</span>Right stick</dt><dd>Pan &amp; zoom</dd></div>
             <div className="dock-row"><dt><span className="dock-menu"><Icon name="menu" /></span>Menu / Start</dt><dd>Auto tracking</dd></div>
+            <div className="dock-row"><dt>LB / RB</dt><dd>Zoom tighter / wider</dd></div>
           </dl>
           <div className="dock-row dock-invert-row">
             <MovementSpeeds />

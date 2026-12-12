@@ -91,6 +91,30 @@
 .obs-dock .dock-icon { flex: none; width: 44px; color: var(--text-secondary); }
 .dock-icon svg { height: 21px; width: 21px; }
 
+.dock-tracking-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 var(--pad);
+  padding: 7px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: #191c1e;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+.dock-tracking-status span { display: flex; align-items: center; gap: 5px; }
+.dock-tracking-status svg { width: 16px; height: 16px; }
+.dock-tracking-status strong { color: var(--text-primary); }
+.dock-tracking-status[data-tracking="true"] :is(svg, strong) { color: var(--accent); }
+.dock-zoom-confirmed { animation: dock-zoom-confirmed 1.3s ease-out; }
+@keyframes dock-zoom-confirmed { from { color: var(--accent); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .dock-zoom-confirmed { animation: none; }
+}
+
 .dock-tabs {
   display: grid;
   grid-template-columns: 1.1fr 1fr;

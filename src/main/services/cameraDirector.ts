@@ -28,7 +28,7 @@ import * as os from 'os'
 import { createLogger } from '../logger'
 import * as settings from './settings'
 import type { AppSettings } from '../../shared/types'
-import { isTrackingZoom, type CameraBatteryStatus, type TrackingZoom } from '../../shared/obsPlugin'
+import { isTrackingZoom, TRACKING_ZOOM_CHOICES, type CameraBatteryStatus, type TrackingZoom } from '../../shared/obsPlugin'
 
 const logger = createLogger('camera')
 
@@ -259,12 +259,14 @@ export async function readTail2Battery(): Promise<CameraBatteryStatus | null> {
   }
 }
 
-export async function cameraTrackingZoom(next?: TrackingZoom): Promise<TrackingZoom | null> {
+function cameraAiUrl(path: string): string | null {
   const configured = settings.getAll()
   const host = resolveProgramCameraHost(configured)
-  if (!host || !/^[a-z0-9][a-z0-9.-]{0,252}$/i.test(host)) throw new Error('Connect the Tail 2 to adjust Auto Zoom.')
+  if (!host || !/^[a-z0-9][a-z0-9.-]{0,252}$/i.test(host)) return null
+  return `http://${host}:${resolvePort(configured)}/camera/sdk/ai/${path}`
+}
 
-  const url = `http://${host}:${resolvePort(configured)}/camera/sdk/ai/human/zoomtype`
+async function readWriteTrackingZoom(url: string, next?: TrackingZoom): Promise<TrackingZoom | null> {
   const options = { redirect: 'error', signal: AbortSignal.timeout(3_000) } as const
   try {
     if (next !== undefined) {
@@ -280,6 +282,53 @@ export async function cameraTrackingZoom(next?: TrackingZoom): Promise<TrackingZ
   } catch {
     throw new Error(next === undefined ? 'The Tail 2 Auto Zoom setting is unavailable.' : 'The Tail 2 did not confirm the Auto Zoom change.')
   }
+}
+
+let zoomQueue: Promise<TrackingZoom | null> = Promise.resolve(null)
+
+export function cameraTrackingZoom(next?: TrackingZoom | -1 | 1): Promise<TrackingZoom | null> {
+  const url = cameraAiUrl('human/zoomtype')
+  if (!url) return Promise.reject(new Error('Connect the Tail 2 to adjust Auto Zoom.'))
+  const operation = zoomQueue.then(async () => {
+    if (typeof next !== 'number') return readWriteTrackingZoom(url, next)
+    const current = await readWriteTrackingZoom(url)
+    const index = TRACKING_ZOOM_CHOICES.findIndex(({ value }) => value === current)
+    if (index === -1) throw new Error('Choose a supported Auto Zoom level in the dock first.')
+    const choice = TRACKING_ZOOM_CHOICES[index + next]
+    return choice ? readWriteTrackingZoom(url, choice.value) : current
+  })
+  zoomQueue = operation.catch(() => null)
+  return operation
+}
+
+async function readTrackingMode(url: string): Promise<boolean> {
+  const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(2_000) })
+  if (!response.ok) throw new Error('The Tail 2 tracking status is unavailable.')
+  const { mode } = await response.json() as { mode?: unknown }
+  if (typeof mode !== 'string' || !mode) throw new Error('The Tail 2 tracking status is unavailable.')
+  return mode !== 'none'
+}
+
+let trackingQueue: Promise<boolean | null> = Promise.resolve(null)
+
+export function cameraTrackingState(action?: boolean | 'toggle'): Promise<boolean | null> {
+  const url = cameraAiUrl('workmode')
+  if (!url) return Promise.resolve(null)
+  const operation = trackingQueue.then(async () => {
+    if (action === undefined) return readTrackingMode(url)
+    const on = action === 'toggle' ? !await readTrackingMode(url) : action
+    const response = await fetch(url, { method: 'PUT', redirect: 'error', signal: AbortSignal.timeout(2_000),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode: on ? 'humanTrackingSingleMode' : 'none' }),
+    })
+    if (!response.ok || await readTrackingMode(url) !== on) {
+      throw new Error('The Tail 2 did not confirm the tracking change.')
+    }
+    settings.set('cameraAutoMode', on)
+    return on
+  })
+  trackingQueue = operation.catch(() => null)
+  return action === undefined ? trackingQueue : operation
 }
 
 function resolveFramingMode(s: AppSettings = settings.getAll()): 'recital' | 'competition' {

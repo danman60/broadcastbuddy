@@ -1192,6 +1192,8 @@ export const IPC = {
   CAMERA_NUDGE_XY: 'camera:nudge-xy',           // 2D gimbal velocity / stop (joystick + gamepad)
   CAMERA_ZOOM_VELOCITY: 'camera:zoom-velocity', // hold-to-zoom velocity / stop
   CAMERA_SET_AI_ENABLE: 'camera:set-ai-enable', // master AI tracking on/off (interlock + toggle)
+  CAMERA_TOGGLE_TRACKING: 'camera:toggle-tracking',
+  CAMERA_STEP_TRACKING_ZOOM: 'camera:step-tracking-zoom',
   CAMERA_GET_STATE: 'camera:get-state',         // live gimbal/zoom readout (never throws)
   CAMERA_DISCOVER: 'camera:discover',           // scan local subnets for the OBSBOT → auto-set cameraHost
   CAMERA_APPLY_CURRENT: 'camera:apply-current', // re-apply current routine framing (AUTO-enable → real tracking)

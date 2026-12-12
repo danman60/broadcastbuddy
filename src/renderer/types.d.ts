@@ -184,6 +184,8 @@ interface ElectronAPI {
   cameraNudgeXY: (args: { yaw: number; pitch: number; stop?: boolean }) => Promise<{ ok: boolean }>
   cameraZoomVelocity: (args: { dir: 'in' | 'out'; speed: number; stop?: boolean }) => Promise<{ ok: boolean }>
   cameraSetAiEnable: (args: { on: boolean }) => Promise<{ ok: boolean }>
+  cameraToggleTracking: () => Promise<boolean | null>
+  cameraStepTrackingZoom: (step: -1 | 1) => Promise<void>
   cameraGetState: () => Promise<{
     ok: boolean
     reachable: boolean

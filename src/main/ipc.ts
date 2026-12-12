@@ -34,6 +34,8 @@ import {
   nudgeCameraXY,
   zoomCameraVelocity,
   setCameraAiEnable,
+  cameraTrackingState,
+  cameraTrackingZoom,
   getCameraState,
   discoverCamera,
   resetCameraConnection,
@@ -1588,6 +1590,12 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.CAMERA_SET_AI_ENABLE, (_e, args: { on: boolean }) => {
     setCameraAiEnable(args.on)
     return { ok: true }
+  })
+
+  ipcMain.handle(IPC.CAMERA_TOGGLE_TRACKING, () => cameraTrackingState('toggle'))
+  ipcMain.handle(IPC.CAMERA_STEP_TRACKING_ZOOM, async (_event, step: unknown) => {
+    if (step !== -1 && step !== 1) throw new Error('Choose a tighter or wider Auto Zoom level.')
+    await cameraTrackingZoom(step)
   })
 
   // Live gimbal/zoom readout for the panel status. Never throws.

@@ -15,7 +15,8 @@
  *            10 LS · 11 RS · 12 Up · 13 Down · 14 Left · 15 Right · 16 Guide
  *
  * Single camera: both sticks pan, left stick Y tilts, and right stick Y zooms.
- * Start toggles Auto, A/B/X/Y recall presets 1–4, and vertical tilt can be inverted.
+ * Start toggles Auto, LB/RB step Auto Zoom tighter/wider, A/B/X/Y recall presets 1–4,
+ * and vertical tilt can be inverted.
  *
  * Dual camera mapping (both active):
  *   - LEFT stick  → camera 1 pan/tilt (tilt inverted: stick-up = tilt-up).
@@ -451,6 +452,11 @@ export class GamepadController {
       } else {
         this.runAction(this.buttonMap[b.index] ?? b.def, pad)
       }
+    }
+    const tighter = this.edgePress(4, pressed(4))
+    const wider = this.edgePress(5, pressed(5))
+    if (this.singlePtz && tighter !== wider) {
+      void window.api.cameraStepTrackingZoom(tighter ? -1 : 1).catch((error) => console.warn('[pad] Auto Zoom:', error.message))
     }
   }
 }
