@@ -254,7 +254,9 @@
 }
 
 /* Gamepad */
-.dock-gamepad .dock-text { margin-right: 0; }
+.dock-gamepad { white-space: nowrap; }
+.dock-gamepad .dock-text { margin-right: 0; padding-inline: 2px; gap: 4px; }
+.dock-gamepad .dock-text svg { width: 14px; height: 14px; }
 .dock-switch {
   position: relative;
   cursor: pointer;
@@ -262,26 +264,26 @@
   gap: 6px;
   font-size: 13px;
   font-weight: 510;
-  padding-left: 6px;
+  padding-left: 0;
   margin: 0;
   color: inherit;
   border-radius: 6px;
 }
 
 .dock-switch input { position: absolute; opacity: 0; }
-.dock-switch span { display: block; background: var(--line); width: 36px; height: 21px; border-radius: 13px; padding: 3px; }
+.dock-switch span { flex: none; display: block; background: var(--line); width: 32px; height: 19px; border-radius: 13px; padding: 3px; }
 .dock-switch span::after {
   content: '';
   display: block;
   background: white;
-  width: 15px;
-  height: 15px;
+  width: 13px;
+  height: 13px;
   border-radius: 50%;
   transition: transform .15s;
 }
 
 .dock-switch input:checked + span { background: var(--accent); }
-.dock-switch input:checked + span::after { background: #123226; transform: translateX(15px); }
+.dock-switch input:checked + span::after { background: #123226; transform: translateX(13px); }
 .dock-switch:has(:disabled) { opacity: .65; cursor: wait; }
 
 /* Library */
@@ -452,6 +454,10 @@
   .dock-book-date small { font-size: 11px; }
   .obs-controller-guide dl { grid-template-columns: 1fr; gap: 3px; }
   .obs-controller-guide dd { margin-bottom: 5px; }
+}
+
+@media (max-width: 280px) {
+  .dock-tracking-status svg, .dock-buttons svg { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
