@@ -10,6 +10,7 @@ import { pipeline } from 'stream/promises'
 import { setTimeout as delay } from 'timers/promises'
 import { DEFAULT_STATION_CAPTURE, type StationCaptureSettings } from '../shared/stationCapture'
 import { IPC } from '../shared/types'
+import { defaultXboxMotionSpeeds, isXboxMotionSpeeds } from '../shared/xboxMotion'
 import { createLogger } from './logger'
 import { getStationCaptureStatus, configureStationCapture, refreshStationPreview, retryBook, saveFrame, type StationFeedRoute } from './services/stationCapture'
 import { PACED_SOURCE_KIND } from './services/stationMedia'
@@ -237,7 +238,7 @@ export function startObsPluginDock(session: ObsPluginSession, showCompanion: () 
   dock.post('/control/:action', express.json({ limit: '8kb' }), async (req, res) => {
     if (!valid(req.get('Authorization')?.slice(7))) { res.sendStatus(401); return }
     try {
-      const { config, id, frame, preset, host, inverted } = req.body ?? {}
+      const { config, id, frame, preset, host, inverted, speeds } = req.body ?? {}
       let result: unknown = null
       switch (req.params.action) {
         case 'status': result = { config: settings.get('stationCapture'), status: getStationCaptureStatus() }; break
@@ -275,6 +276,22 @@ export function startObsPluginDock(session: ObsPluginSession, showCompanion: () 
           }
           result = settings.get('xboxInvertVertical') === true
           break
+        case 'camera-motion': {
+          const defaults = defaultXboxMotionSpeeds(settings.get('cameraStickMaxSpeed'))
+          if (speeds !== undefined) {
+            if (speeds !== null && !isXboxMotionSpeeds(speeds)) {
+              throw new Error('Choose pan and tilt speeds from 1 to 178 and a zoom speed from 1 to 10.')
+            }
+            const next = speeds === null ? null : { pan: speeds.pan, tilt: speeds.tilt, zoom: speeds.zoom }
+            settings.set('xboxMotionSpeeds', next)
+            for (const window of BrowserWindow.getAllWindows()) {
+              if (!window.isDestroyed()) window.webContents.send(IPC.SETTINGS_XBOX_MOTION_SPEEDS, next)
+            }
+          }
+          const saved = settings.get('xboxMotionSpeeds')
+          result = { speeds: isXboxMotionSpeeds(saved) ? saved : defaults, defaults }
+          break
+        }
         case 'camera-home': goHomeViaCamera(); break
         case 'camera-preset':
           if (!Number.isInteger(preset) || preset < 1 || preset > 8) throw new Error('Choose a preset from 1 to 8.')

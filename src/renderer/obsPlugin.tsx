@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type R
 import { createRoot } from 'react-dom/client'
 import type { StationCaptureClient } from '../shared/obsPlugin'
 import type { FlipBook, StationCaptureStatus } from '../shared/stationCapture'
+import { XBOX_MOTION_LIMITS, type XboxMotionSpeeds } from '../shared/xboxMotion'
 import {
   FlipBookPlayer, photoCaptureLabel, StationCaptureSettingsFields, useStationCapture,
 } from './components/StationCapturePanel'
@@ -143,6 +144,99 @@ function XboxControllerGuide() {
       </dl>
       <p>On a Logitech F310, turn Mode off if the left stick acts like the D-pad.</p>
     </div>
+  )
+}
+
+const motionAxes = [
+  ['pan', 'Pan speed'],
+  ['tilt', 'Tilt speed'],
+  ['zoom', 'Zoom speed'],
+] as const
+
+type MotionSettings = { speeds: XboxMotionSpeeds; defaults: XboxMotionSpeeds }
+
+function MovementSpeeds() {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const revision = useRef(0)
+  const saving = useRef<Promise<MotionSettings> | null>(null)
+  const [settings, setSettings] = useState<MotionSettings | null>(null)
+  const [pending, setPending] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [error, setError] = useState('')
+
+  async function request(speeds?: XboxMotionSpeeds | null): Promise<void> {
+    const id = ++revision.current
+    const current = () => revision.current === id && dialog.current?.open
+    setPending(true)
+    setError('')
+    setNotice(speeds === undefined ? 'Loading speeds…' : 'Saving speeds…')
+    try {
+      // Reopening after a quick Save and Close must read the committed values.
+      if (saving.current) await saving.current.catch(() => undefined)
+      if (!current()) return
+      const response = control<MotionSettings>('camera-motion', speeds === undefined ? {} : { speeds })
+      if (speeds !== undefined) saving.current = response
+      const result = await response
+      if (!current()) return
+      setSettings(result)
+      setNotice(speeds === undefined ? '' : speeds === null ? 'Default speeds restored.' : 'Speeds saved.')
+    } catch (err) {
+      if (!current()) return
+      setNotice('')
+      setError((err as Error).message)
+    } finally {
+      if (speeds !== undefined) saving.current = null
+      if (current()) setPending(false)
+    }
+  }
+
+  return (
+    <>
+      <button type="button" className="dock-text" aria-haspopup="dialog" onClick={() => {
+        setSettings(null)
+        dialog.current?.showModal()
+        void request()
+      }}>
+        <Icon name="sliders" />Movement speeds
+      </button>
+      <DockDialog id="dock-movement" title="Movement speeds" dialog={dialog}>
+        <p>Both sticks pan. The left stick tilts and the right stick zooms.</p>
+        {settings && (
+          <form onSubmit={(event) => {
+            event.preventDefault()
+            if (!pending) void request(settings.speeds)
+          }}>
+            <fieldset className="dock-motion" disabled={pending}>
+              {motionAxes.map(([axis, label]) => {
+                const { min, max } = XBOX_MOTION_LIMITS[axis]
+                const value = settings.speeds[axis]
+                return (
+                  <div key={axis}>
+                    <label htmlFor={'speed-' + axis}>{label}
+                      <span aria-hidden="true"><b>{value}</b> / {max}</span>
+                    </label>
+                    <input id={'speed-' + axis} type="range" min={min} max={max} step={1} value={value}
+                      onChange={(event) => {
+                        setSettings({ ...settings, speeds: { ...settings.speeds, [axis]: event.target.valueAsNumber } })
+                        setNotice('')
+                      }} />
+                  </div>
+                )
+              })}
+              <p id="speed-defaults">Defaults are pan {settings.defaults.pan}, tilt {settings.defaults.tilt} and zoom {settings.defaults.zoom}.</p>
+              <div className="dock-buttons">
+                <button type="button" className="dock-key" aria-describedby="speed-defaults"
+                  onClick={() => void request(null)}>Reset</button>
+                <button type="submit" className="btn btn-primary">Save</button>
+              </div>
+            </fieldset>
+          </form>
+        )}
+        <p role="status">{notice}</p>
+        <p role="alert">{error}</p>
+        {error && !settings && <button type="button" className="dock-key" onClick={() => void request()}>Retry</button>}
+      </DockDialog>
+    </>
   )
 }
 
@@ -300,7 +394,7 @@ function ObsPlugin() {
             <div className="dock-row"><dt><span className="dock-menu"><Icon name="menu" /></span>Menu / Start</dt><dd>Auto tracking</dd></div>
           </dl>
           <div className="dock-row dock-invert-row">
-            <span>Left stick tilt</span>
+            <MovementSpeeds />
             <label className="dock-switch">
               Invert Y
               <input type="checkbox" role="switch" aria-label="Invert Y (left-stick tilt)" checked={inverted ?? false}

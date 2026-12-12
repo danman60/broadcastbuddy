@@ -1,3 +1,5 @@
+import type { XboxMotionSpeeds } from './xboxMotion'
+
 // ── Playlist Types ──────────────────────────────────────────────
 
 export type LoopMode = 'none' | 'loop' | 'ping-pong'
@@ -480,6 +482,7 @@ export interface AppSettings {
   autoDirector?: AutoDirectorConfig
   xboxButtonMap?: Record<string, string> // Xbox button index → action ('preset:3', 'move:2', 'none'…); unset = default map
   xboxInvertVertical?: boolean // Reverse left-stick tilt when one PTZ is configured.
+  xboxMotionSpeeds?: XboxMotionSpeeds | null // Single-camera dock overrides; null inherits the default speeds.
   cameraStickMaxSpeed?: number // gamepad max gimbal velocity at full deflection (1–178). Default 30.
   cameraPresetThumbs?: Record<string, string> // preset thumbnails, key `${camera}:${slot}` → small JPEG data URL snapped from the UVC preview on save
   cameraCommandRateHz?: number // shared command-sender flush rate (Hz). Default 10.
@@ -1019,6 +1022,7 @@ export const IPC = {
   SETTINGS_GET: 'settings:get',
   SETTINGS_SET: 'settings:set',
   SETTINGS_XBOX_INVERT_VERTICAL: 'settings:xbox-invert-vertical',
+  SETTINGS_XBOX_MOTION_SPEEDS: 'settings:xbox-motion-speeds',
   SETTINGS_BROWSE_FILE: 'settings:browse-file',
 
   // Logo

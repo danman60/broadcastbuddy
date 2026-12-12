@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import nipplejs from 'nipplejs'
 import { useStore } from '../store/useStore'
 import * as control from '../lib/cameraControl'
 import { GamepadController, AxisLock } from '../lib/gamepad'
+import { defaultXboxMotionSpeeds, isXboxMotionSpeeds } from '../../shared/xboxMotion'
 import '../styles/camera.css'
 import '../styles/voice.css'
 
@@ -111,6 +112,11 @@ function CameraPanelActive(): React.ReactElement {
   const expo = settings?.cameraExpo ?? 0.6
   const stickMaxSpeed = settings?.cameraStickMaxSpeed ?? 30
   const invertVertical = settings?.xboxInvertVertical === true
+  const savedSpeeds = settings?.xboxMotionSpeeds
+  const singlePtzSpeeds = useMemo(
+    () => isXboxMotionSpeeds(savedSpeeds) ? savedSpeeds : defaultXboxMotionSpeeds(stickMaxSpeed),
+    [savedSpeeds, stickMaxSpeed],
+  )
   const rateHz = settings?.cameraCommandRateHz ?? 10
   const savedDeviceId = settings?.cameraPreviewDeviceId ?? ''
 
@@ -310,7 +316,7 @@ function CameraPanelActive(): React.ReactElement {
         },
         onConnection: (label) => setPadLabel(label),
       },
-      { deadzone, expo, maxSpeed: stickMaxSpeed, axisLock, invertVertical },
+      { deadzone, expo, maxSpeed: stickMaxSpeed, axisLock, invertVertical, singlePtzSpeeds },
     )
     gamepadRef.current = ctrl
     ctrl.setButtonMap(useStore.getState().settings?.xboxButtonMap)
@@ -325,8 +331,8 @@ function CameraPanelActive(): React.ReactElement {
 
   // Push live deadzone/expo/max-speed/axis-lock edits into the controller.
   useEffect(() => {
-    gamepadRef.current?.updateConfig({ deadzone, expo, maxSpeed: stickMaxSpeed, axisLock, invertVertical })
-  }, [deadzone, expo, stickMaxSpeed, axisLock, invertVertical])
+    gamepadRef.current?.updateConfig({ deadzone, expo, maxSpeed: stickMaxSpeed, axisLock, invertVertical, singlePtzSpeeds })
+  }, [deadzone, expo, stickMaxSpeed, axisLock, invertVertical, singlePtzSpeeds])
 
   const xboxButtonMap = settings?.xboxButtonMap
   useEffect(() => {

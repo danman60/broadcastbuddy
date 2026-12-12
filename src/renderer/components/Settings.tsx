@@ -665,8 +665,9 @@ export function Settings() {
             </>
           )}
           <p style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 4 }}>
-            Max Speed caps gimbal speed. Higher Expo makes small movements gentler.
-            Changes apply once saved.
+            Max Speed sets the default gimbal speed. Higher Expo makes small movements gentler.
+            {singlePtz && settings?.xboxMotionSpeeds && ' The OBS dock has separate pan and tilt speeds set for this gamepad.'}
+            {' Changes apply once saved.'}
           </p>
           {!singlePtz && <div style={{ fontWeight: 600, fontSize: 12, marginTop: 10 }}>Button assignments</div>}
           {!singlePtz && XBOX_BUTTONS.map((b) => (

@@ -53,16 +53,17 @@
  */
 
 import * as control from './cameraControl'
+import { DEFAULT_XBOX_GIMBAL_SPEED, DEFAULT_XBOX_ZOOM_SPEED, type XboxMotionSpeeds } from '../../shared/xboxMotion'
 
 // Default max gimbal velocity at full stick deflection (operator-tunable via
 // Settings → cameraStickMaxSpeed). Gimbal accepts ±180; 178 was near-max and made
 // on-air moves jerky. 30 ≈ 23°/s max pan (0.78°/s per unit), so a half-deflection
 // with default expo crawls at ~6°/s — deliberate, cinematic.
-export const DEFAULT_STICK_MAX_SPEED = 30
+export const DEFAULT_STICK_MAX_SPEED = DEFAULT_XBOX_GIMBAL_SPEED
 // Hold-to-zoom: trigger analog value → zoom-in velocity (camera-native 0–10
 // scale, capped LOW so even a full pull reads as a slow cinematic push).
 const ZOOM_TRIGGER_DEADZONE = 0.08
-const ZOOM_IN_MAX_SPEED = 4 // full trigger pull
+const ZOOM_IN_MAX_SPEED = DEFAULT_XBOX_ZOOM_SPEED // full trigger pull
 const ZOOM_OUT_SPEED = 2 // bumper hold — constant slow pull-out
 const TRACKING_SPEED_MODES = 6 // 0–5
 
@@ -124,6 +125,7 @@ export interface GamepadConfig {
   // simple pan), 'tilt' = tilt only, 'free' = both. Applies to BOTH sticks.
   axisLock?: AxisLock
   invertVertical?: boolean
+  singlePtzSpeeds?: XboxMotionSpeeds
 }
 
 interface ButtonEdges {
@@ -151,6 +153,11 @@ function rumble(pad: Gamepad, durationMs: number, strong: number, weak: number):
 function rumbleDouble(pad: Gamepad): void {
   rumble(pad, 120, 0.9, 0.6)
   setTimeout(() => rumble(pad, 120, 0.9, 0.6), 200)
+}
+
+// Clamp each configured axis even when a controller reports a square diagonal.
+function scaleAxis(value: number, limit: number): number {
+  return Math.max(-1, Math.min(1, value)) * limit
 }
 
 /** Scaled radial deadzone + expo on a 2D stick vector. */
@@ -359,6 +366,7 @@ export class GamepadController {
 
     const scale = this.cfg.maxSpeed ?? DEFAULT_STICK_MAX_SPEED
     const lock = this.cfg.axisLock ?? 'free'
+    const custom = this.singlePtz ? this.cfg.singlePtzSpeeds : undefined
 
     // Camera 1 pan/tilt from the left stick. The browser's Y axis is down-positive.
     const lx = pad.axes[0] ?? 0
@@ -366,14 +374,16 @@ export class GamepadController {
     const lStick = applyDeadzoneExpo(lx, ly, this.cfg.deadzone, this.cfg.expo)
     // The Tail 2 moved downward with positive pitch on the one-camera station.
     const tiltDirection = this.singlePtz && !this.cfg.invertVertical ? 1 : -1
-    const pitch1 = lock === 'pan' ? 0 : tiltDirection * lStick.y * scale
+    const tilt = custom ? scaleAxis(lStick.y, custom.tilt) : lStick.y * scale
+    const pitch1 = lock === 'pan' ? 0 : tiltDirection * tilt
 
     const rx = pad.axes[2] ?? 0
     const ry = pad.axes[3] ?? 0
     // In single-camera mode apply the right-stick deadzone separately to pan and zoom.
     const rStick = applyDeadzoneExpo(rx, this.singlePtz ? 0 : ry, this.cfg.deadzone, this.cfg.expo)
     const pan1 = this.singlePtz && Math.abs(rStick.x) > Math.abs(lStick.x) ? rStick.x : lStick.x
-    const yaw1 = lock === 'tilt' ? 0 : pan1 * scale
+    const pan = custom ? scaleAxis(pan1, custom.pan) : pan1 * scale
+    const yaw1 = lock === 'tilt' ? 0 : pan
     const yaw2 = this.singlePtz || lock === 'tilt' ? 0 : rStick.x * scale
     const pitch2 = this.singlePtz || lock === 'pan' ? 0 : -rStick.y * scale
 
@@ -425,7 +435,8 @@ export class GamepadController {
     }
     if (this.singlePtz) {
       const zoom = applyDeadzoneExpo(0, ry, this.cfg.deadzone, this.cfg.expo).y
-      const speed = Math.min(ZOOM_IN_MAX_SPEED, Math.ceil(Math.abs(zoom) * ZOOM_IN_MAX_SPEED))
+      const limit = custom?.zoom ?? ZOOM_IN_MAX_SPEED
+      const speed = Math.min(limit, Math.ceil(Math.abs(zoom) * limit))
       control.setZoomFor(1, speed ? { dir: zoom < 0 ? 'in' : 'out', speed } : null)
       control.setZoomFor(2, null)
     } else {

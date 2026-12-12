@@ -76,7 +76,7 @@
 }
 
 .obs-dock h2 { font-size: 17px; font-weight: 610; letter-spacing: -.03em; }
-.obs-dock h3, .dock-invert-row > span { font-size: 14px; font-weight: 530; color: #c9cdd2; }
+.obs-dock h3 { font-size: 14px; font-weight: 530; color: #c9cdd2; }
 
 .dock-header, .dock-header h1, .dock-row, .dock-feed, .dock-buttons, .dock-keys,
 .dock-cues dt, .dock-switch, .dock-book-state {
@@ -295,6 +295,7 @@
 .dock-cues dt .dock-menu { height: 19px; border-radius: 6px; box-shadow: none; }
 .dock-menu svg { width: 15px; height: 15px; }
 .dock-invert-row { margin-top: 7px; border-top: 1px solid #ffffff0d; padding-top: 6px; }
+.dock-invert-row > .dock-text { margin: 0 0 0 -5px; }
 .dock-switch {
   position: relative;
   cursor: pointer;
@@ -393,6 +394,26 @@
 .obs-dock .station-save-photo { flex-basis: 100%; }
 .obs-dock dialog .dock-book-filename { font-size: 13px; margin-top: 0; }
 #dock-flip-book { width: min(650px, 95vw); }
+
+/* Use native ranges so keyboard steps and assistive technology share the same values. */
+.dock-motion { min-width: 0; border: 0; margin-top: 16px; }
+.dock-motion > div + div { margin-top: 9px; }
+#dock-movement label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.dock-motion label span { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+.dock-motion label b { font-size: 16px; font-weight: 600; color: var(--accent); }
+.dock-motion input[type="range"] { display: block; width: 100%; min-height: 44px; padding: 0; cursor: pointer; }
+.dock-motion input:disabled { cursor: wait; }
+#dock-movement p { font-size: 13px; }
+#dock-movement p[role="status"] { color: var(--accent); }
+#dock-movement p[role="alert"] { color: var(--danger); }
+#dock-movement .dock-buttons { margin-top: 14px; }
+#dock-movement .dock-buttons button { flex: 1; }
 
 /* The diagram shares A/B/X/Y key colours with preset recall. */
 .obs-controller-diagram {

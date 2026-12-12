@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { IPC } from '../../shared/types'
+import { isXboxMotionSpeeds } from '../../shared/xboxMotion'
 import type { OverlayState, Trigger, AppSettings, Session, MappingPreset, DayChecklistKind } from '../../shared/types'
 
 interface AppStore {
@@ -104,6 +105,14 @@ export function initStoreListeners(): void {
   window.api.removeAllListeners('triggers:updated')
   window.api.removeAllListeners('session:updated')
   window.api.removeAllListeners(IPC.SETTINGS_XBOX_INVERT_VERTICAL)
+  window.api.removeAllListeners(IPC.SETTINGS_XBOX_MOTION_SPEEDS)
+
+  window.api.on(IPC.SETTINGS_XBOX_MOTION_SPEEDS, (speeds) => {
+    const store = useStore.getState()
+    if (store.settings && (speeds === null || isXboxMotionSpeeds(speeds))) {
+      store.setSettings({ ...store.settings, xboxMotionSpeeds: speeds })
+    }
+  })
 
   window.api.on('overlay:state-update', (state) => {
     useStore.getState().setOverlayState(state as OverlayState)
