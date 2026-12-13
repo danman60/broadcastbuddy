@@ -11,6 +11,7 @@ export type ExposureMetering = typeof EXPOSURE_METERING[number]
 export type WhiteBalanceMode = typeof WHITE_BALANCE_MODES[number]
 export type ColorStyle = typeof COLOR_STYLES[number]
 export type ColorField = typeof COLOR_FIELDS[number]
+export type Tail2ExposureCompensation = { mode: 'manual' } | { mode: 'auto'; ev: number }
 
 export interface Tail2Image {
   exposure: { mode: 'auto'; metering: ExposureMetering; ev: number } | { mode: 'manual'; iso: number; shutter: string }

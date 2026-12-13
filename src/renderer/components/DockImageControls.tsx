@@ -1,11 +1,102 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { COLOR_FIELDS, COLOR_STYLES, EXPOSURE_COMPENSATION, EXPOSURE_METERING, EXPOSURE_MODES, SHUTTER_SPEEDS,
-  WHITE_BALANCE_MODES, type Tail2Image, type Tail2ImageChange } from '../../shared/tail2Image'
+  WHITE_BALANCE_MODES, type Tail2ExposureCompensation, type Tail2Image, type Tail2ImageChange } from '../../shared/tail2Image'
 
 const labels: Record<string, string> = { auto: 'Auto', manual: 'Manual', global: 'Whole frame', face: 'Face priority',
   daylight: 'Daylight', fluorescent: 'Fluorescent', tungsten: 'Tungsten', cloudy: 'Cloudy',
   standard: 'Standard', outdoor: 'Outdoor', pastel: 'Pastel', brightness: 'Brightness', contrast: 'Contrast',
   saturation: 'Saturation', hue: 'Hue', sharpness: 'Sharpness' }
+
+const evText = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(1)} EV`
+const evKeys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown']
+
+export function DockExposureSlider({ active, request }: {
+  active: boolean
+  request: (ev?: number) => Promise<Tail2ExposureCompensation>
+}) {
+  const id = useId()
+  const pending = useRef<number | null>(null)
+  const editing = useRef(false)
+  const saving = useRef(false)
+  const revision = useRef(0)
+  const [exposure, setExposure] = useState<Tail2ExposureCompensation | null>()
+  const [draft, setDraft] = useState<number | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (!active) return
+    setError('')
+    let mounted = true
+    let timer: ReturnType<typeof setTimeout>
+    async function refresh() {
+      const started = revision.current
+      if (!saving.current && !editing.current) {
+        const latest = await request().catch(() => null)
+        if (mounted && started === revision.current && !editing.current) setExposure(latest)
+      }
+      if (mounted) timer = setTimeout(() => void refresh(), 4_000)
+    }
+    void refresh()
+    return () => { mounted = false; clearTimeout(timer) }
+  }, [active, request])
+
+  function discard() {
+    editing.current = false
+    pending.current = null
+    setDraft(null)
+  }
+
+  async function apply() {
+    editing.current = false
+    const next = pending.current
+    pending.current = null
+    if (next === null || saving.current) return
+    if (exposure?.mode !== 'auto' || exposure.ev === next) { setDraft(null); return }
+    revision.current++
+    saving.current = true
+    setBusy(true)
+    setError('')
+    try {
+      setExposure(await request(next))
+    } catch {
+      setError('Tail 2 did not confirm EV.')
+      setExposure(await request().catch(() => null))
+    } finally {
+      saving.current = false
+      setBusy(false)
+      setDraft(null)
+    }
+  }
+
+  const ev = draft ?? (exposure?.mode === 'auto' ? exposure.ev : 0)
+  const label = exposure?.mode === 'auto' ? evText(ev) : exposure?.mode === 'manual' ? 'Manual exposure'
+    : exposure === undefined ? 'Checking…' : 'Unavailable'
+  return <div className="dock-exposure" aria-busy={busy}>
+    <label htmlFor={id}>EV</label>
+    <input id={id} type="range" min={0} max={EXPOSURE_COMPENSATION.length - 1} step={1}
+      value={EXPOSURE_COMPENSATION.findIndex((value) => value === ev)} aria-label="Exposure compensation"
+      aria-valuetext={label} aria-disabled={busy} disabled={exposure?.mode !== 'auto'}
+      onPointerDown={(event) => {
+        if (event.button !== 0 || saving.current) return
+        editing.current = true
+        event.currentTarget.setPointerCapture(event.pointerId)
+      }}
+      onPointerUp={() => void apply()} onPointerCancel={discard} onBlur={() => void apply()}
+      onKeyDown={(event) => { if (evKeys.includes(event.key)) editing.current = true }}
+      onKeyUp={(event) => { if (evKeys.includes(event.key)) void apply() }}
+      onChange={(event) => {
+        if (saving.current) return
+        const value = EXPOSURE_COMPENSATION[event.currentTarget.valueAsNumber]
+        if (value === undefined) return
+        pending.current = value
+        setDraft(value)
+        if (!editing.current) void apply()
+      }} />
+    <span className="dock-exposure-value">{label}</span>
+    {error && <p className="dock-notice" role="alert">{error}</p>}
+  </div>
+}
 
 function Choice<T extends string | number>({ label, options, value, change, display }: {
   label: string; options: readonly T[]; value: T; change: (value: T) => void; display?: (value: T) => string
@@ -83,7 +174,7 @@ export function DockImageControls({ request }: { request: (change?: Tail2ImageCh
           <Choice label="Metering" options={EXPOSURE_METERING} value={image.exposure.metering}
             change={(value) => void update({ kind: 'metering', value })} />
           <Choice label="Compensation" options={EXPOSURE_COMPENSATION} value={image.exposure.ev}
-            display={(value) => `${value > 0 ? '+' : ''}${value.toFixed(1)} EV`} change={(value) => void update({ kind: 'ev', value })} />
+            display={evText} change={(value) => void update({ kind: 'ev', value })} />
         </> : <>
           <ImageNumber label="ISO" value={image.exposure.iso} min={100} max={6400}
             change={(value) => void update({ kind: 'iso', value })} />

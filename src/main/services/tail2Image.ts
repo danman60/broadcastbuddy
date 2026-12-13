@@ -1,6 +1,6 @@
 import { setTimeout as delay } from 'node:timers/promises'
 import { COLOR_FIELDS, COLOR_STYLES, EXPOSURE_COMPENSATION, EXPOSURE_METERING, EXPOSURE_MODES, SHUTTER_SPEEDS,
-  WHITE_BALANCE_MODES, type Tail2Image } from '../../shared/tail2Image'
+  WHITE_BALANCE_MODES, type Tail2ExposureCompensation, type Tail2Image } from '../../shared/tail2Image'
 import { programCameraSdkUrl } from './cameraDirector'
 
 const whiteBalance = 'whitebalance/config'
@@ -89,32 +89,69 @@ function imageConfirmed(change: ImagePayload, image: Tail2Image): boolean {
 
 let pending = Promise.resolve()
 
-export function cameraImage(change?: unknown): Promise<Tail2Image> {
+function queueCameraImage<T>(operation: (base: string, verifyCamera: () => void) => Promise<T>): Promise<T> {
   const base = programCameraSdkUrl('image/')
   if (!base) return Promise.reject(new Error('Connect the Tail 2 to adjust its image.'))
 
-  const operation = pending.then(async () => {
+  const next = pending.then(async () => {
     const verifyCamera = () => {
       if (programCameraSdkUrl('image/') !== base) throw new Error('Camera changed. Reopen Image to read its settings.')
     }
     verifyCamera()
+    return operation(base, verifyCamera)
+  })
+  pending = next.then(() => undefined, () => undefined)
+  return next
+}
+
+async function confirmImageWrite<T>(base: string, verifyCamera: () => void, endpoint: string, body: string,
+  readback: () => Promise<T>, confirm: (value: T) => boolean): Promise<T> {
+  const error = 'The Tail 2 did not confirm the image change.'
+  await request(base, endpoint, body).catch(() => { throw new Error(error) })
+  for (const wait of [0, 160, 360]) {
+    if (wait) await delay(wait)
+    verifyCamera()
+    const value = await readback().catch(() => null)
+    verifyCamera()
+    if (value !== null && confirm(value)) return value
+  }
+  throw new Error(error)
+}
+
+const compensationBody = (ev: number) => `{"evbias":${ev.toFixed(1)}}`
+
+export function cameraExposureCompensation(ev?: unknown): Promise<Tail2ExposureCompensation> {
+  return queueCameraImage(async (base, verifyCamera) => {
+    async function readExposure(): Promise<Tail2ExposureCompensation> {
+      const { mode } = await request(base, exposureMode)
+      if (mode === 'manual') return { mode }
+      if (mode === 'auto') {
+        const { evbias } = await request(base, compensation)
+        if (allowed(EXPOSURE_COMPENSATION, evbias)) return { mode, ev: evbias }
+      }
+      throw new Error('Could not read Tail 2 EV.')
+    }
+
+    const current = await readExposure()
+    verifyCamera()
+    if (ev === undefined) return current
+    if (current.mode !== 'auto') throw new Error('EV requires Auto exposure.')
+    if (!allowed(EXPOSURE_COMPENSATION, ev)) throw new Error('Choose a supported EV value.')
+    if (current.ev === ev) return current
+    return confirmImageWrite(base, verifyCamera, compensation, compensationBody(ev), readExposure,
+      (value) => value.mode === 'auto' && value.ev === ev)
+  })
+}
+
+export function cameraImage(change?: unknown): Promise<Tail2Image> {
+  return queueCameraImage(async (base, verifyCamera) => {
     const current = await read(base).catch(() => { throw new Error('Could not read the Tail 2 image settings.') })
     verifyCamera()
     if (change === undefined) return current
     if (!change || typeof change !== 'object' || Array.isArray(change)) throw new Error('Choose a valid image setting.')
     const input = change as ImagePayload
     const { endpoint, payload } = imageWrite(input, current)
-    const body = endpoint === compensation ? `{"evbias":${Number(payload.evbias).toFixed(1)}}` : JSON.stringify(payload)
-    await request(base, endpoint, body).catch(() => { throw new Error('The Tail 2 did not confirm the image change.') })
-    for (const wait of [0, 160, 360]) {
-      if (wait) await delay(wait)
-      verifyCamera()
-      const confirmed = await read(base).catch(() => null)
-      verifyCamera()
-      if (confirmed && imageConfirmed(input, confirmed)) return confirmed
-    }
-    throw new Error('The Tail 2 did not confirm the image change.')
+    const body = endpoint === compensation ? compensationBody(Number(payload.evbias)) : JSON.stringify(payload)
+    return confirmImageWrite(base, verifyCamera, endpoint, body, () => read(base), (value) => imageConfirmed(input, value))
   })
-  pending = operation.then(() => undefined, () => undefined)
-  return operation
 }

@@ -7,8 +7,8 @@ import {
 } from '../shared/obsPlugin'
 import type { StationCaptureStatus } from '../shared/stationCapture'
 import { XBOX_MOTION_LIMITS, type XboxMotionSpeeds } from '../shared/xboxMotion'
-import type { Tail2Image, Tail2ImageChange } from '../shared/tail2Image'
-import { DockImageControls } from './components/DockImageControls'
+import type { Tail2ExposureCompensation, Tail2Image, Tail2ImageChange } from '../shared/tail2Image'
+import { DockExposureSlider, DockImageControls } from './components/DockImageControls'
 import {
   photoCaptureLabel, StationCaptureSettingsFields, useStationCapture, type StationCaptureSettingsClient,
 } from './components/StationCapturePanel'
@@ -36,6 +36,7 @@ async function control<T>(action: string, params: object = {}): Promise<T> {
 }
 
 const requestCameraImage = (image?: Tail2ImageChange) => control<Tail2Image>('camera-image', { image })
+const requestExposure = (ev?: number) => control<Tail2ExposureCompensation>('camera-ev', { ev })
 
 const client: StationCaptureSettingsClient = {
   stationStatus: () => control('status'),
@@ -766,6 +767,7 @@ function ObsPlugin() {
               imageDialog.current?.showModal()
             }}><Icon name="sliders" />Image</button>
           </div>
+          <DockExposureSlider active={activeTab === 'camera' && !imageOpen} request={requestExposure} />
           <div className="dock-row dock-presets-heading">
             <h2>Presets</h2>
             <button type="button" className="dock-text" aria-expanded={morePresets} aria-controls="more-presets"
