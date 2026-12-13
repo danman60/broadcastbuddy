@@ -20,6 +20,7 @@ import { chooseCaptureFolder, openCaptureFolder, serveBrowseCopy } from './stati
 import * as obs from './services/obsConnection'
 import * as settings from './services/settings'
 import { buildDockHTML } from './services/dockPage'
+import { cancelDockPresetHold, dockPresetGesture, getDockPresetFeedback } from './services/dockPresets'
 
 const log = createLogger('obsPluginDock')
 const inputName = 'BroadcastBuddy Tail 2'
@@ -239,7 +240,7 @@ export function startObsPluginDock(session: ObsPluginSession, showCompanion: () 
   dock.post('/control/:action', express.json({ limit: '8kb' }), async (req, res) => {
     if (!valid(req.get('Authorization')?.slice(7))) { res.sendStatus(401); return }
     try {
-      const { config, id, frame, preset, host, inverted, speeds, zoom } = req.body ?? {}
+      const { config, id, frame, preset, gesture, host, inverted, speeds, zoom } = req.body ?? {}
       let result: unknown = null
       switch (req.params.action) {
         case 'status': result = { config: settings.get('stationCapture'), status: getStationCaptureStatus() }; break
@@ -305,6 +306,8 @@ export function startObsPluginDock(session: ObsPluginSession, showCompanion: () 
           break
         }
         case 'camera-home': goHomeViaCamera(); break
+        case 'preset-feedback': result = getDockPresetFeedback(); break
+        case 'preset-gesture': await dockPresetGesture('dock', preset, gesture); break
         case 'camera-preset':
           if (!Number.isInteger(preset) || preset < 1 || preset > 8) throw new Error('Choose a preset from 1 to 8.')
           recallCameraPreset(preset)
@@ -333,6 +336,7 @@ export function startObsPluginDock(session: ObsPluginSession, showCompanion: () 
 }
 
 export function stopObsPluginDock(): void {
+  cancelDockPresetHold()
   server?.close()
   server?.closeAllConnections()
   server = null

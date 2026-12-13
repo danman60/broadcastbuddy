@@ -1,5 +1,14 @@
 import type { StationCaptureSettings, StationCaptureStatus } from './stationCapture'
 
+export const PRESET_HOLD_MS = 2_000
+export type PresetGesture = 'hold' | 'cancel' | 'recall' | 'save'
+
+export interface PresetFeedback {
+  preset: number
+  phase: 'holding' | 'saving' | 'saved' | 'failed'
+  at: number
+}
+
 export interface CameraBatteryStatus {
   percent: number
   temperatureC?: number

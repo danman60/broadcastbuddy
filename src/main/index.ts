@@ -192,7 +192,7 @@ app.whenReady().then(() => {
   if (savedFcLogo) overlay.setFeatureCardLogo(savedFcLogo)
 
   // 3. Register IPC handlers
-  registerIpcHandlers()
+  registerIpcHandlers(() => Boolean(pluginSession))
   registerStationCaptureIpc()
   const validCaptureOwner = (): boolean =>
     !pluginSession || obsConnection.isConnectedTo('127.0.0.1', pluginSession.obsPort)

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { createRoot } from 'react-dom/client'
-import { TRACKING_ZOOM_CHOICES, type CameraBatteryStatus, type TrackingZoom } from '../shared/obsPlugin'
+import {
+  PRESET_HOLD_MS, TRACKING_ZOOM_CHOICES, type CameraBatteryStatus, type PresetFeedback, type PresetGesture, type TrackingZoom,
+} from '../shared/obsPlugin'
 import type { StationCaptureStatus } from '../shared/stationCapture'
 import { XBOX_MOTION_LIMITS, type XboxMotionSpeeds } from '../shared/xboxMotion'
 import {
@@ -20,7 +22,8 @@ async function control<T>(action: string, params: object = {}): Promise<T> {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
     body: JSON.stringify(params),
-    signal: action === 'status' || action === 'tracking-status' ? AbortSignal.timeout(10_000) : undefined,
+    signal: action === 'status' || action === 'tracking-status' || action === 'preset-feedback'
+      ? AbortSignal.timeout(10_000) : undefined,
   })
   if (response.status === 401) throw new Error('Reopen OBS to reconnect this dock.')
   const body = await response.json()
@@ -134,6 +137,75 @@ function useTrackingStatus() {
   return { status, flash }
 }
 
+type DockPresetPress = {
+  preset: number
+  input: number | string
+  ready: Promise<boolean>
+  timer?: ReturnType<typeof setTimeout>
+  submitted: boolean
+}
+
+function useDockPresets() {
+  const activePress = useRef<DockPresetPress | null>(null)
+  const [feedback, setFeedback] = useState<PresetFeedback | null>(null)
+  const [error, setError] = useState('')
+
+  async function gesture(preset: number, action: PresetGesture): Promise<boolean> {
+    try {
+      await control('preset-gesture', { preset, gesture: action })
+      return true
+    } catch {
+      setError(`Preset ${preset} controls unavailable.`)
+      return false
+    }
+  }
+
+  function finish(action: 'recall' | 'cancel', input?: number | string): void {
+    const press = activePress.current
+    if (!press || (input !== undefined && input !== press.input)) return
+    activePress.current = null
+    clearTimeout(press.timer)
+    if (!press.submitted) void press.ready.then((ready) => ready && gesture(press.preset, action))
+  }
+
+  function start(preset: number, input: number | string): void {
+    if (activePress.current) return
+    setError('')
+    const press: DockPresetPress = { preset, input, submitted: false, ready: gesture(preset, 'hold') }
+    activePress.current = press
+    void press.ready.then((ready) => {
+      if (!ready || activePress.current !== press) return
+      press.timer = setTimeout(() => {
+        if (activePress.current !== press) return
+        press.submitted = true
+        void gesture(preset, 'save')
+      }, PRESET_HOLD_MS)
+    })
+  }
+
+  useEffect(() => {
+    let mounted = true
+    let timer: ReturnType<typeof setTimeout>
+    const cancel = () => finish('cancel')
+    async function refresh(): Promise<void> {
+      const next = await control<PresetFeedback | null>('preset-feedback').catch(() => null)
+      if (!mounted) return
+      setFeedback((current) => current?.at === next?.at && current?.phase === next?.phase && current?.preset === next?.preset ? current : next)
+      timer = setTimeout(() => void refresh(), 150)
+    }
+    window.addEventListener('blur', cancel)
+    void refresh()
+    return () => {
+      mounted = false
+      clearTimeout(timer)
+      window.removeEventListener('blur', cancel)
+      cancel()
+    }
+  }, [])
+
+  return { activePress, feedback, error, start, finish, gesture }
+}
+
 function TrackingZoomMenu({ observedZoom, flash }: { observedZoom: TrackingZoom | null | undefined; flash: number }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [zoom, setZoom] = useState<TrackingZoom | null>(null)
@@ -192,7 +264,7 @@ function XboxControllerGuide() {
         <dt>Right stick</dt><dd>Pan left or right. Push up to zoom in and down to zoom out.</dd>
         <dt>Menu / Start</dt><dd>Toggle Auto tracking.</dd>
         <dt>LB / RB</dt><dd>Step Auto Zoom tighter or wider.</dd>
-        <dt>Presets</dt><dd>A, B, X and Y recall presets 1, 2, 3 and 4.</dd>
+        <dt>Presets</dt><dd>Tap A, B, X or Y to recall presets 1–4. Hold for 2 seconds to save the current framing.</dd>
       </dl>
       <p>On a Logitech F310, turn Mode off if the left stick acts like the D-pad.</p>
     </div>
@@ -310,6 +382,8 @@ function ObsPlugin() {
   const settingsDialog = useRef<HTMLDialogElement>(null)
   const guideDialog = useRef<HTMLDialogElement>(null)
   const { status: tracking, flash: zoomFlash } = useTrackingStatus()
+  const presetHold = useDockPresets()
+  const presetStatus = presetHold.feedback
   const trackingLabel = tracking === undefined ? 'Checking' : tracking.tracking === null ? 'Unavailable' : tracking.tracking ? 'On' : 'Off'
 
   useEffect(() => {
@@ -363,11 +437,45 @@ function ObsPlugin() {
   }
 
   function presetButton(preset: number, button?: typeof presets[number]) {
+    const phase = presetStatus?.preset === preset ? presetStatus.phase : undefined
     return (
       <button key={preset} type="button" className="dock-key" disabled={busy}
-        aria-label={button ? 'Recall preset ' + preset + ', gamepad ' + button : 'Recall preset ' + preset}
-        onClick={() => void act(() => control('camera-preset', { preset }), 'Preset ' + preset + ' requested.')}>
-        {preset}
+        aria-label={`Preset ${preset}${button ? ', gamepad ' + button : ''}. Tap to recall, hold two seconds to save.`}
+        title="Tap to recall. Hold 2 seconds to save."
+        data-preset={preset} data-phase={phase}
+        onPointerDown={(event) => {
+          if (event.button !== 0 || presetHold.activePress.current) return
+          event.currentTarget.setPointerCapture(event.pointerId)
+          presetHold.start(preset, event.pointerId)
+        }}
+        onPointerMove={(event) => {
+          if (presetHold.activePress.current?.input !== event.pointerId) return
+          const rect = event.currentTarget.getBoundingClientRect()
+          if (event.clientX < rect.left || event.clientX >= rect.right || event.clientY < rect.top || event.clientY >= rect.bottom) {
+            presetHold.finish('cancel', event.pointerId)
+          }
+        }}
+        onPointerUp={(event) => presetHold.finish('recall', event.pointerId)}
+        onPointerCancel={(event) => presetHold.finish('cancel', event.pointerId)}
+        onLostPointerCapture={(event) => presetHold.finish('cancel', event.pointerId)}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return
+          event.preventDefault()
+          if (!event.repeat) presetHold.start(preset, event.key)
+        }}
+        onKeyUp={(event) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return
+          event.preventDefault()
+          presetHold.finish('recall', event.key)
+        }}
+        onBlur={() => {
+          const press = presetHold.activePress.current
+          if (press?.preset === preset) presetHold.finish('cancel')
+        }}
+        onClick={(event) => {
+          if (event.detail === 0) void presetHold.gesture(preset, 'recall')
+        }}>
+        <span>{preset}</span>
         {button && <kbd data-button={button} aria-hidden="true">{button}</kbd>}
       </button>
     )
@@ -416,6 +524,11 @@ function ObsPlugin() {
           <div className="dock-keys">{presets.map((button, index) => presetButton(index + 1, button))}</div>
           <div className="dock-keys" id="more-presets" hidden={!morePresets}>{[5, 6, 7, 8].map((preset) => presetButton(preset))}</div>
           <p className="dock-notice" role="status">{notice}</p>
+          <p className="dock-notice dock-preset-notice" data-phase={presetStatus?.phase} role="status">
+            {presetHold.error || (presetStatus?.phase === 'saved' ? `Preset ${presetStatus.preset} saved.`
+              : presetStatus?.phase === 'failed' ? `The Tail 2 did not confirm preset ${presetStatus.preset}.`
+                : presetStatus?.phase === 'saving' ? `Saving preset ${presetStatus.preset}…` : '')}
+          </p>
         </section>
         <section className="dock-section" aria-label="Gamepad">
           <div className="dock-row dock-gamepad">

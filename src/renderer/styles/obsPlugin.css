@@ -221,6 +221,9 @@
 .dock-buttons svg { color: #d1d5da; width: 15px; height: 15px; }
 .dock-keys + .dock-keys { margin-top: 5px; }
 .dock-keys .dock-key {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   flex: 1;
   gap: 7px;
   font-size: 16px;
@@ -229,6 +232,23 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+
+.dock-keys .dock-key::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #386854;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.dock-key[data-phase="holding"]::before { animation: dock-preset-hold 2s linear forwards; }
+.dock-key:is([data-phase="saving"], [data-phase="saved"])::before { transform: scaleX(1); }
+.dock-key[data-phase="saved"] { border-color: var(--accent); }
+.dock-key[data-phase="failed"] { border-color: var(--danger); }
+.dock-preset-notice[data-phase="saved"] { color: var(--accent); }
+.dock-preset-notice[data-phase="failed"] { color: var(--danger); }
+@keyframes dock-preset-hold { to { transform: scaleX(1); } }
 
 .obs-dock [data-button="A"] { --face: #97dc88; }
 .obs-dock [data-button="B"] { --face: #ff9085; }
@@ -430,4 +450,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .obs-dock *, .obs-dock *::after { transition: none; }
+  .dock-key[data-phase="holding"]::before { animation: none; transform: scaleX(1); opacity: .5; }
 }

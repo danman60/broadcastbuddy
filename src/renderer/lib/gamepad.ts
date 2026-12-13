@@ -15,8 +15,8 @@
  *            10 LS · 11 RS · 12 Up · 13 Down · 14 Left · 15 Right · 16 Guide
  *
  * Single camera: both sticks pan, left stick Y tilts, and right stick Y zooms.
- * Start toggles Auto, LB/RB step Auto Zoom tighter/wider, A/B/X/Y recall presets 1–4,
- * and vertical tilt can be inverted.
+ * Start toggles Auto, LB/RB step Auto Zoom tighter/wider, and A/B/X/Y control presets 1–4.
+ * The OBS dock supports press-and-hold saves, and vertical tilt can be inverted.
  *
  * Dual camera mapping (both active):
  *   - LEFT stick  → camera 1 pan/tilt (tilt inverted: stick-up = tilt-up).
@@ -55,6 +55,7 @@
 
 import * as control from './cameraControl'
 import { DEFAULT_XBOX_GIMBAL_SPEED, DEFAULT_XBOX_ZOOM_SPEED, type XboxMotionSpeeds } from '../../shared/xboxMotion'
+import { PRESET_HOLD_MS, type PresetGesture } from '../../shared/obsPlugin'
 
 // Default max gimbal velocity at full stick deflection (operator-tunable via
 // Settings → cameraStickMaxSpeed). Gimbal accepts ±180; 178 was near-max and made
@@ -114,7 +115,13 @@ export const XBOX_BUTTONS: { index: number; name: string; def: string }[] = [
   { index: 11, name: 'Right stick click', def: 'axisLock' },
 ]
 
-const SINGLE_PTZ_BUTTONS = new Set([0, 1, 2, 3, 9])
+interface PresetPress {
+  preset: number
+  ready: Promise<boolean>
+  startedAt: number | null
+  submitted: boolean
+  cancelled: boolean
+}
 
 export type AxisLock = 'free' | 'pan' | 'tilt'
 
@@ -196,6 +203,7 @@ export class GamepadController {
   private trackingMode = 2 // default 'slow'
   private aiEnabled = true
   private buttonMap: Record<string, string> = {}
+  private presetPress: PresetPress | null = null
   // Per-stick AI interlock latches (edge-triggered; reset when the stick centers).
   private latched1 = false // Camera 1 manual input has disabled its AI since last centered
   private latched2 = false // RIGHT stick has disabled Cam 2 AI since last centered
@@ -213,7 +221,11 @@ export class GamepadController {
     window.addEventListener('gamepaddisconnected', this.onDisconnected)
     // Pick up an already-connected pad (after the activation gesture).
     this.detectExisting()
-    this.offXinput = window.api?.onGamepadXinput?.((st) => { this.xinput = st; this.xinputAt = Date.now() }) ?? null
+    this.offXinput = window.api?.onGamepadXinput?.((st) => {
+      if (this.xinput?.c && !st.c) this.finishPresetPress('cancel')
+      this.xinput = st
+      this.xinputAt = Date.now()
+    }) ?? null
     this.loop()
   }
 
@@ -225,6 +237,7 @@ export class GamepadController {
     clearTimeout(this.raf)
     this.offXinput?.()
     this.offXinput = null
+    this.finishPresetPress('cancel')
     window.removeEventListener('gamepadconnected', this.onConnected)
     window.removeEventListener('gamepaddisconnected', this.onDisconnected)
     control.stopAllNow()
@@ -232,7 +245,28 @@ export class GamepadController {
 
   private singlePtz = false
   setSinglePtz(on: boolean): void {
+    if (!on) this.finishPresetPress('cancel')
     this.singlePtz = on
+  }
+
+  private startPresetPress(preset: number, pad: Gamepad): void {
+    const ready = window.api.cameraDockPresetGesture(preset, 'hold')
+    const press: PresetPress = { preset, ready, startedAt: null, submitted: false, cancelled: false }
+    this.presetPress = press
+    void ready.then((handled) => {
+      if (press.cancelled) return
+      if (handled) press.startedAt = Date.now()
+      else this.runAction(`preset:${preset}`, pad)
+    }).catch(() => undefined)
+  }
+
+  private finishPresetPress(gesture: Extract<PresetGesture, 'cancel' | 'recall'>): void {
+    const press = this.presetPress
+    if (!press) return
+    this.presetPress = null
+    press.cancelled = gesture === 'cancel'
+    if (press.submitted) return
+    void press.ready.then((handled) => handled && window.api.cameraDockPresetGesture(press.preset, gesture)).catch(() => undefined)
   }
 
   /** Operator's dual-camera button assignments. Missing entries use the default. */
@@ -296,6 +330,7 @@ export class GamepadController {
   }
 
   private onDisconnected = (): void => {
+    this.finishPresetPress('cancel')
     this.connectedLabel = null
     this.edges.pressed = []
     this.latched1 = false
@@ -341,7 +376,10 @@ export class GamepadController {
   private loop = (): void => {
     if (!this.running) return
     const t = Date.now()
-    if (this.lastTick && t - this.lastTick > 500) console.warn(`[pad] controller loop stalled ${t - this.lastTick} ms (window hidden=${document.hidden})`)
+    if (this.lastTick && t - this.lastTick > 500) {
+      this.finishPresetPress('cancel')
+      console.warn(`[pad] controller loop stalled ${t - this.lastTick} ms (window hidden=${document.hidden})`)
+    }
     this.lastTick = t
     // Diagnostic: controller stops working with OBS in front after a while (DART 2026-10-30) — no cause in the log yet.
     if (t - this.lastAlive > 10000 && !document.hasFocus()) {
@@ -351,11 +389,12 @@ export class GamepadController {
     const pad = this.firstPad()
     if (pad) {
       if (this.connectedLabel !== pad.id) {
+        this.finishPresetPress('cancel')
         this.connectedLabel = pad.id
         this.cb.onConnection(pad.id)
       }
       this.processPad(pad)
-    }
+    } else this.finishPresetPress('cancel')
     // setTimeout, not requestAnimationFrame: rAF stops when the BB window is hidden behind OBS.
     this.raf = setTimeout(this.loop, 16)
   }
@@ -446,9 +485,24 @@ export class GamepadController {
     }
 
     for (const b of XBOX_BUTTONS) {
-      if (!this.edgePress(b.index, pressed(b.index))) continue
+      const down = pressed(b.index)
+      const edge = this.edgePress(b.index, down)
+      if (this.singlePtz && b.index < 4) {
+        const preset = b.index + 1
+        if (edge && !this.presetPress) this.startPresetPress(preset, pad)
+        const press = this.presetPress
+        if (press?.preset === preset) {
+          if (!down) this.finishPresetPress('recall')
+          else if (!press.submitted && press.startedAt !== null && Date.now() - press.startedAt >= PRESET_HOLD_MS) {
+            press.submitted = true
+            void window.api.cameraDockPresetGesture(preset, 'save').catch(() => undefined)
+          }
+        }
+        continue
+      }
+      if (!edge) continue
       if (this.singlePtz) {
-        if (SINGLE_PTZ_BUTTONS.has(b.index)) this.runAction(b.def, pad)
+        if (b.index === 9) this.runAction(b.def, pad)
       } else {
         this.runAction(this.buttonMap[b.index] ?? b.def, pad)
       }

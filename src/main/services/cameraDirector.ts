@@ -259,11 +259,11 @@ export async function readTail2Battery(): Promise<CameraBatteryStatus | null> {
   }
 }
 
-function cameraAiUrl(path: string): string | null {
+function programCameraSdkUrl(path: string): string | null {
   const configured = settings.getAll()
   const host = resolveProgramCameraHost(configured)
   if (!host || !/^[a-z0-9][a-z0-9.-]{0,252}$/i.test(host)) return null
-  return `http://${host}:${resolvePort(configured)}/camera/sdk/ai/${path}`
+  return `http://${host}:${resolvePort(configured)}/camera/sdk/${path}`
 }
 
 async function readWriteTrackingZoom(url: string, next?: TrackingZoom): Promise<TrackingZoom | null> {
@@ -287,7 +287,7 @@ async function readWriteTrackingZoom(url: string, next?: TrackingZoom): Promise<
 let zoomQueue: Promise<TrackingZoom | null> = Promise.resolve(null)
 
 export function cameraTrackingZoom(next?: TrackingZoom | -1 | 1): Promise<TrackingZoom | null> {
-  const url = cameraAiUrl('human/zoomtype')
+  const url = programCameraSdkUrl('ai/human/zoomtype')
   if (!url) return Promise.reject(new Error('Connect the Tail 2 to adjust Auto Zoom.'))
   const operation = zoomQueue.then(async () => {
     if (typeof next !== 'number') return readWriteTrackingZoom(url, next)
@@ -312,7 +312,7 @@ async function readTrackingMode(url: string): Promise<boolean> {
 let trackingQueue: Promise<boolean | null> = Promise.resolve(null)
 
 export function cameraTrackingState(action?: boolean | 'toggle'): Promise<boolean | null> {
-  const url = cameraAiUrl('workmode')
+  const url = programCameraSdkUrl('ai/workmode')
   if (!url) return Promise.resolve(null)
   const operation = trackingQueue.then(async () => {
     if (action === undefined) return readTrackingMode(url)
@@ -329,6 +329,24 @@ export function cameraTrackingState(action?: boolean | 'toggle'): Promise<boolea
   })
   trackingQueue = operation.catch(() => null)
   return action === undefined ? trackingQueue : operation
+}
+
+export async function saveProgramCameraPreset(preset: number): Promise<void> {
+  const url = programCameraSdkUrl('ptz/preset')
+  if (!url) throw new Error('Connect the Tail 2 to save a preset.')
+  const read = async () => {
+    const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(2_000) })
+    if (!response.ok) throw new Error('Could not read Tail 2 presets.')
+    const { presetlist } = await response.json() as { presetlist?: { id: number; name?: string }[] }
+    if (!Array.isArray(presetlist)) throw new Error('The Tail 2 did not return its presets.')
+    return presetlist.find(({ id }) => id === preset)
+  }
+  const original = await read()
+  const name = original?.name ?? Buffer.from(`P${preset}`).toString('base64')
+  const saved = await fetch(url, { method: 'PUT', redirect: 'error', signal: AbortSignal.timeout(2_000),
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ operation: 'set', id: preset, name }),
+  })
+  if (!saved.ok || !await read()) throw new Error('The Tail 2 did not confirm the preset save.')
 }
 
 function resolveFramingMode(s: AppSettings = settings.getAll()): 'recital' | 'competition' {

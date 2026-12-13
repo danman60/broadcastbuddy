@@ -49,6 +49,7 @@ import {
   getCameraPresetIds,
   sweepWaypoints,
 } from './services/cameraDirector'
+import { dockPresetGesture } from './services/dockPresets'
 import * as voiceDirector from './services/voiceDirector'
 import * as updater from './services/updater'
 import * as shotRecorder from './services/shotRecorder'
@@ -266,7 +267,7 @@ async function pushStreamSettingsToObs(
 // Voice program cuts ("camera one go") follow OBS's scene list.
 obsConnection.onConnected(() => { void voiceDirector.refreshSceneVerbs() })
 
-export function registerIpcHandlers(): void {
+export function registerIpcHandlers(hasObsDock = () => false): void {
   // ── Overlay control ──────────────────────────────────────────
 
   ipcMain.handle(IPC.OVERLAY_FIRE_LT, () => {
@@ -1541,6 +1542,11 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.CAMERA_SAVE_PRESET, (_e, args: { id: number; name?: string }) => {
     saveCameraPreset(args.id, args.name)
     return { ok: true }
+  })
+  ipcMain.handle(IPC.CAMERA_DOCK_PRESET_GESTURE, async (_event, args: { preset: unknown; gesture: unknown }) => {
+    if (!hasObsDock() || settings.get('cameraHost2')?.trim()) return false
+    await dockPresetGesture('gamepad', args.preset, args.gesture)
+    return true
   })
 
   ipcMain.handle(IPC.CAMERA_DELETE_PRESET, (_e, args: { id: number }) => {

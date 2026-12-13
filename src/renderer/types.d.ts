@@ -1,6 +1,7 @@
 import type { Trigger, OverlayStyling, OverlayState, AppSettings, Session, LoopMode, SlowZoomStatus, ChatState, CcRelayState, RecordState, EventLogRecord, EventLogKind, RecoveryStatus, StartupReport, BackupInfo, ClockState, FeatureCardState, StartingSoonState, DayChecklistKind, DayChecklistItemState, DayChecklistView, StreamConfig, Note, MonitorInfo, WifiDisplayState, DirectModeStatus, WifiDirectP2PStatus, BleAdvertiseStatus, BroadcastPackage, CCEvent, CCChecklistItem, ExtractionResult, GalleryConfig, PhotoMatch, RoutineBoundary, StreamState, SystemStats, StreamDeckStatus, UserStylePreset, VoiceStatus, RecordedMove, ShotRecorderState } from '../shared/types'
 
 import type { StationCaptureSettings, StationCaptureStatus } from '../shared/stationCapture'
+import type { PresetGesture } from '../shared/obsPlugin'
 
 interface ElectronAPI {
   stationStatus: () => Promise<{ config?: StationCaptureSettings; status: StationCaptureStatus }>
@@ -157,6 +158,7 @@ interface ElectronAPI {
   cameraRecenter: () => Promise<{ ok: boolean }>
   cameraRecallPreset: (args: { n: number }) => Promise<{ ok: boolean }>
   cameraSavePreset: (args: { id: number; name?: string }) => Promise<{ ok: boolean }>
+  cameraDockPresetGesture: (preset: number, gesture: PresetGesture) => Promise<boolean>
   cameraDeletePreset: (args: { id: number }) => Promise<{ ok: boolean }>
   cameraSetAutoMode: (args: {
     on: boolean

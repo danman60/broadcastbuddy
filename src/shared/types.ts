@@ -1180,6 +1180,7 @@ export const IPC = {
   CAMERA_RECENTER: 'camera:recenter',           // reset gimbal to centre
   CAMERA_RECALL_PRESET: 'camera:recall-preset', // recall stored preset n
   CAMERA_SAVE_PRESET: 'camera:save-preset',     // store current pose as preset id
+  CAMERA_DOCK_PRESET_GESTURE: 'camera:dock-preset-gesture',
   CAMERA_DELETE_PRESET: 'camera:delete-preset', // delete stored preset id
   CAMERA_SET_AUTO_MODE: 'camera:set-auto-mode', // persist auto-mode opt-in
   CAMERA_SET_TRACKING_SPEED: 'camera:set-tracking-speed', // OBSBOT track-speed mode

@@ -57,6 +57,8 @@ export function startPadHelper(getTargets?: () => BrowserWindow[]): void {
   helper.on('exit', (code) => {
     helper = null
     if (stopping) return
+    connected = false
+    for (const w of targets()) if (!w.isDestroyed()) w.webContents.send(IPC.GAMEPAD_XINPUT, { c: false })
     logger.warn(`pad-helper exited (code ${code}) — restarting in 3 s`)
     restartTimer = setTimeout(() => { restartTimer = null; startPadHelper() }, 3000)
   })

@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { IPC } from '../shared/types'
 import type { StationCaptureSettings } from '../shared/stationCapture'
+import type { PresetGesture } from '../shared/obsPlugin'
 import type { Trigger, OverlayStyling, LoopMode, StreamConfig, StartingSoonState, BroadcastPackage, CCChecklistItem, MonitorInfo, WifiDisplayState, DirectModeStatus, WifiDirectP2PStatus, BleAdvertiseStatus, SlowZoomStatus, ClockState, FeatureCardState } from '../shared/types'
 
 contextBridge.exposeInMainWorld('api', {
@@ -252,6 +253,8 @@ contextBridge.exposeInMainWorld('api', {
     ipcRenderer.invoke(IPC.CAMERA_RECALL_PRESET, args),
   cameraSavePreset: (args: { id: number; name?: string }): Promise<{ ok: boolean }> =>
     ipcRenderer.invoke(IPC.CAMERA_SAVE_PRESET, args),
+  cameraDockPresetGesture: (preset: number, gesture: PresetGesture): Promise<boolean> =>
+    ipcRenderer.invoke(IPC.CAMERA_DOCK_PRESET_GESTURE, { preset, gesture }),
   cameraDeletePreset: (args: { id: number }): Promise<{ ok: boolean }> =>
     ipcRenderer.invoke(IPC.CAMERA_DELETE_PRESET, args),
   cameraSetAutoMode: (args: {
