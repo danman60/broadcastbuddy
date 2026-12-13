@@ -396,6 +396,26 @@
 .dock-exposure input:enabled { cursor: pointer; }
 .dock-exposure input[aria-disabled="true"] { cursor: wait; }
 .dock-exposure p { grid-column: 1 / -1; color: var(--danger); }
+
+.dock-audio {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 60px;
+  align-items: center;
+  gap: 1px 8px;
+  padding: 6px var(--pad) 4px;
+  border-bottom: 1px solid var(--edge);
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.dock-audio-meter { height: 6px; overflow: hidden; border-radius: 3px; background: var(--edge); }
+.dock-audio-meter span { display: block; height: 100%; background: var(--accent); }
+.dock-audio-meter [data-level="high"] { background: var(--warning); }
+.dock-audio-meter [data-level="peak"] { background: var(--danger); }
+.dock-audio-value { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dock-audio input { width: 100%; min-width: 0; min-height: 24px; margin: 0; accent-color: var(--accent); }
+.dock-audio input:enabled { cursor: pointer; }
+.dock-audio input[aria-disabled="true"] { cursor: wait; }
+.dock-audio p { grid-column: 1 / -1; color: var(--danger); }
 .obs-dock dialog label { margin: 0; color: #cbd1d5; font-size: 14px; }
 .obs-dock dialog input { font-size: 14px; min-width: 0; accent-color: var(--accent); }
 .obs-dock dialog input[type="checkbox"] { flex: none; width: 17px; height: 17px; }

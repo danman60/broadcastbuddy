@@ -9,6 +9,7 @@ import type { StationCaptureStatus } from '../shared/stationCapture'
 import { XBOX_MOTION_LIMITS, type XboxMotionSpeeds } from '../shared/xboxMotion'
 import type { Tail2ExposureCompensation, Tail2Image, Tail2ImageChange } from '../shared/tail2Image'
 import { DockExposureSlider, DockImageControls } from './components/DockImageControls'
+import { DockCameraAudio } from './components/DockCameraAudio'
 import {
   photoCaptureLabel, StationCaptureSettingsFields, useStationCapture, type StationCaptureSettingsClient,
 } from './components/StationCapturePanel'
@@ -26,8 +27,9 @@ async function control<T>(action: string, params: object = {}): Promise<T> {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
     body: JSON.stringify(params),
-    signal: action === 'status' || action === 'tracking-status' || action === 'preset-feedback'
-      ? AbortSignal.timeout(10_000) : undefined,
+    signal: action === 'camera-audio-peak' ? AbortSignal.timeout(1_500)
+      : action === 'status' || action === 'tracking-status' || action === 'preset-feedback'
+        ? AbortSignal.timeout(10_000) : undefined,
   })
   if (response.status === 401) throw new Error('Reopen OBS to reconnect this dock.')
   const body = await response.json()
@@ -37,6 +39,8 @@ async function control<T>(action: string, params: object = {}): Promise<T> {
 
 const requestCameraImage = (image?: Tail2ImageChange) => control<Tail2Image>('camera-image', { image })
 const requestExposure = (ev?: number) => control<Tail2ExposureCompensation>('camera-ev', { ev })
+const readCameraPeak = () => control<number | null>('camera-audio-peak')
+const requestCameraVolume = (volume?: number) => control<number>('camera-audio-volume', { volume })
 
 const client: StationCaptureSettingsClient = {
   stationStatus: () => control('status'),
@@ -747,6 +751,7 @@ function ObsPlugin() {
           aria-controls="event-panel" tabIndex={activeTab === 'event' ? 0 : -1} onClick={() => setActiveTab('event')}>Event</button>
       </div>
       <CaptureSummary status={status} error={statusError} />
+      <DockCameraAudio readPeak={readCameraPeak} requestVolume={requestCameraVolume} />
       <div id="show-panel" className="dock-show-panel" role="tabpanel" aria-labelledby="show-tab" hidden={activeTab !== 'show'}>
         <iframe ref={showFrame} src="/show-controls" title="BroadcastBuddy show controls" />
       </div>
