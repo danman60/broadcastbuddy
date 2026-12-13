@@ -182,6 +182,8 @@
 .dock-event-messages li { min-width: 0; padding: 5px 7px; border-radius: 6px; background: #202326; overflow-wrap: anywhere; }
 .dock-event-messages time { margin-left: 6px; color: var(--text-secondary); font-size: 11px; }
 .dock-event-messages p { white-space: pre-wrap; }
+.dock-event-messages li[data-issue="true"] { border-left: 2px solid var(--warning); }
+.dock-event-messages .dock-chat-label { margin-left: 6px; }
 .dock-event-config { margin-top: 8px; border-top: 1px solid var(--edge); }
 .dock-event-config summary { padding-block: 8px; color: var(--text-secondary); cursor: pointer; }
 .dock-event-config form { display: grid; gap: 6px; }
@@ -416,6 +418,24 @@
 .dock-audio input:enabled { cursor: pointer; }
 .dock-audio input[aria-disabled="true"] { cursor: wait; }
 .dock-audio p { grid-column: 1 / -1; color: var(--danger); }
+
+.dock-broadcast-alerts { display: grid; gap: 3px; padding: 4px var(--pad); border-bottom: 1px solid var(--edge); }
+.dock-broadcast-status { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; min-width: 0; color: var(--text-secondary); font-size: 12px; }
+.dock-broadcast-status strong { min-width: 0; font-weight: 620; }
+.dock-broadcast-status span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dock-broadcast-status time { flex: none; white-space: nowrap; }
+.dock-broadcast-status .dock-broadcast-title { flex-basis: 100%; white-space: normal; }
+.dock-broadcast-status[data-tone="live"] strong { color: var(--accent); }
+.dock-broadcast-status[data-tone="warn"] strong { color: var(--warning); }
+.obs-dock .dock-chat-preview { justify-content: start; gap: 6px; min-height: 25px; padding: 2px 4px; text-align: left; font-size: 12px; }
+.dock-chat-label { flex: none; font-size: 12px; font-weight: 620; color: var(--text-secondary); }
+[data-issue="true"] > .dock-chat-label { color: var(--warning); }
+.dock-chat-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dock-stream-preset { display: grid; gap: 5px; margin: 0 var(--pad); padding: 8px 0; border-bottom: 1px solid var(--edge); }
+.dock-stream-preset .dock-row span, .dock-stream-preset-options span { color: var(--text-secondary); font-size: 12px; }
+.dock-stream-preset-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+.dock-stream-preset-options .dock-key { min-height: 40px; flex-direction: column; gap: 1px; }
+.dock-stream-preset-options .dock-key[aria-pressed="true"] { border-color: #537066; color: var(--accent); }
 .obs-dock dialog label { margin: 0; color: #cbd1d5; font-size: 14px; }
 .obs-dock dialog input { font-size: 14px; min-width: 0; accent-color: var(--accent); }
 .obs-dock dialog input[type="checkbox"] { flex: none; width: 17px; height: 17px; }

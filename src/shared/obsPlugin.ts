@@ -14,8 +14,25 @@ export interface DockEventAudience {
   streams: { id: string; title: string; scheduledStart: string | null }[]
   selected: { id: string; status: string; chatEnabled: boolean; watchSlug: string | null }
   cloudflare: { live: boolean | null; viewers: number | null }
+  destination?: 'match' | 'mismatch' | null
+  obs?: { streaming: boolean; reconnecting: boolean } | null
   checkedAt: string
   messages: { id: string; author: string; text: string; createdAt: string }[]
+}
+
+export const STREAM_PRESETS = [
+  { id: 'full', label: 'Full', resolution: '1080p', bitrate: 9000 },
+  { id: 'slim', label: 'Slim', resolution: '720p', bitrate: 4000 },
+] as const
+
+export type StreamPreset = (typeof STREAM_PRESETS)[number]['id']
+
+export interface StreamPresetStatus {
+  mode: StreamPreset | 'custom'
+  resolution: string
+  bitrate: number
+  locked: boolean
+  profileRevision: number
 }
 
 export interface CameraBatteryStatus {

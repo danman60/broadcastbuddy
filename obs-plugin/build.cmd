@@ -20,5 +20,5 @@ if not exist build\obsconfig.h (
 )
 lib /nologo /def:obs-imports.def /machine:x64 /out:build\obs.lib
 if errorlevel 1 exit /b 1
-cl /nologo /std:c++17 /EHsc /O2 /W4 /MD /LD /Ibuild /I"%OBS_SOURCE_DIR%\libobs" /Fobuild\ /Febuild\broadcastbuddy.dll broadcastbuddy.cpp paced-tail2.cpp /link build\obs.lib bcrypt.lib iphlpapi.lib ws2_32.lib user32.lib
+cl /nologo /std:c++17 /EHsc /O2 /W4 /MD /LD /Ibuild /I"%OBS_SOURCE_DIR%\libobs" /Fobuild\ /Febuild\broadcastbuddy.dll broadcastbuddy.cpp paced-tail2.cpp stream-profile.cpp /link build\obs.lib bcrypt.lib iphlpapi.lib ws2_32.lib user32.lib
 exit /b %errorlevel%

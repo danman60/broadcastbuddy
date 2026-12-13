@@ -17,4 +17,6 @@ With one PTZ, the left stick pans and tilts. Push the right stick up to zoom in 
 
 For additional BroadcastBuddy controls, choose **More BroadcastBuddy controls** in the dock.
 
+The main dock shows Cloudflare’s connection for the selected show and flags viewer reports about audio, picture, and playback. Select the chat preview to open the Event tab. In that tab, **Full** sets the stream to 1080p at 9,000 kbps and **Slim** sets it to 720p at 4,000 kbps. Choose the mode while OBS outputs are idle. The modes use Advanced Output with CBR and a separate recording encoder.
+
 Run `npm run dist:obs-plugin` on a Windows MSVC x64 build host. It builds the module and companion and writes `release/BroadcastBuddy-OBS.zip`. The package uses the normal Windows privilege level when OBS starts the companion.

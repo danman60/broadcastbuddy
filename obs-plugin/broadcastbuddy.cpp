@@ -5,6 +5,7 @@
 #include <windows.h>
 #include <iphlpapi.h>
 #include <bcrypt.h>
+#include <cstring>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -25,6 +26,8 @@ struct QCef {
 
 bool registerPacedTail2();
 void unregisterPacedTail2();
+std::string handleStreamControl(const char *request);
+void streamPresetEvent(int event);
 
 namespace {
 constexpr int finished_loading = 26;
@@ -37,8 +40,16 @@ QCef *browser_panel;
 bool dock_added;
 bool paced_source_registered;
 HANDLE readiness_pipe = INVALID_HANDLE_VALUE;
+HANDLE control_pipe = INVALID_HANDLE_VALUE;
+HANDLE control_process;
+ULONG control_pid;
 HANDLE companion_process;
+ULONG companion_pid;
 std::wstring pipe_name;
+std::wstring control_pipe_name;
+UINT_PTR control_timer;
+ULONGLONG control_connected_at;
+bool control_replied;
 unsigned dock_port;
 int attempts;
 std::string key;
@@ -87,6 +98,73 @@ bool open_readiness_pipe()
   readiness_pipe = CreateNamedPipeW(pipe_name.c_str(), PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE,
       PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE | PIPE_NOWAIT | PIPE_REJECT_REMOTE_CLIENTS, 1, 128, 128, 0, nullptr);
   return readiness_pipe != INVALID_HANDLE_VALUE;
+}
+
+void close_control_pipe()
+{
+  if (control_timer) KillTimer(nullptr, control_timer);
+  control_timer = 0;
+  if (control_pipe != INVALID_HANDLE_VALUE) CloseHandle(control_pipe);
+  if (control_process) CloseHandle(control_process);
+  control_pipe = INVALID_HANDLE_VALUE;
+  control_process = nullptr;
+  control_pid = 0;
+  control_connected_at = 0;
+  control_replied = false;
+}
+
+void reset_control_client()
+{
+  DisconnectNamedPipe(control_pipe);
+  control_connected_at = 0;
+  control_replied = false;
+}
+
+void CALLBACK service_control_pipe(HWND, UINT, UINT_PTR, DWORD)
+{
+  if (control_pipe == INVALID_HANDLE_VALUE || !control_process) return;
+  if (WaitForSingleObject(control_process, 0) != WAIT_TIMEOUT) return close_control_pipe();
+  if (!control_connected_at) {
+    // In nonblocking mode success arms the listener. A client is ready only after ERROR_PIPE_CONNECTED.
+    if (ConnectNamedPipe(control_pipe, nullptr)) return;
+    const auto error = GetLastError();
+    if (error == ERROR_NO_DATA) reset_control_client();
+    if (error != ERROR_PIPE_CONNECTED) return;
+    ULONG caller = 0;
+    if (!GetNamedPipeClientProcessId(control_pipe, &caller) || caller != control_pid) return reset_control_client();
+    control_connected_at = GetTickCount64();
+  }
+  if (GetTickCount64() - control_connected_at > 1'500) return reset_control_client();
+  DWORD available = 0;
+  if (!PeekNamedPipe(control_pipe, nullptr, 0, nullptr, &available, nullptr)) return reset_control_client();
+  if (control_replied || !available) return;
+  char request[1'024]{};
+  DWORD count = 0;
+  if (available >= sizeof(request) || !ReadFile(control_pipe, request, sizeof(request) - 1, &count, nullptr) ||
+      !count || std::memchr(request, '\0', count)) {
+    return reset_control_client();
+  }
+  try {
+    auto result = handleStreamControl(request);
+    result += '\n';
+    DWORD written = 0;
+    if (result.size() > 4'096 || !WriteFile(control_pipe, result.data(), static_cast<DWORD>(result.size()), &written, nullptr) ||
+        written != result.size()) return reset_control_client();
+    control_replied = true;
+  } catch (...) {
+    reset_control_client();
+  }
+}
+
+bool open_control_pipe()
+{
+  close_control_pipe();
+  const auto suffix = random_key();
+  if (suffix.empty()) return false;
+  control_pipe_name = LR"(\\.\pipe\BroadcastBuddyObsControl-)" + std::wstring(suffix.begin(), suffix.end());
+  control_pipe = CreateNamedPipeW(control_pipe_name.c_str(), PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE,
+      PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE | PIPE_NOWAIT | PIPE_REJECT_REMOTE_CLIENTS, 1, 4'096, 1'024, 0, nullptr);
+  return control_pipe != INVALID_HANDLE_VALUE;
 }
 
 template<class Table>
@@ -175,7 +253,7 @@ bool companion_ready()
   if (port.empty() || port.size() > 5 || port.find_first_not_of("0123456789") != std::string::npos) return false;
   dock_port = static_cast<unsigned>(std::stoul(port));
   if (!dock_port || dock_port > 65535) { dock_port = 0; return false; }
-  ULONG companion_pid = 0;
+  companion_pid = 0;
   if (!GetNamedPipeClientProcessId(readiness_pipe, &companion_pid)) { dock_port = 0; return false; }
   companion_process = OpenProcess(SYNCHRONIZE, FALSE, companion_pid);
   CloseHandle(readiness_pipe);
@@ -193,6 +271,7 @@ bool start_companion()
   auto command = L"\"" + executable.wstring() + L"\" --obs-plugin-key=" +
       std::wstring(key.begin(), key.end()) + L" --obs-plugin-parent=" + std::to_wstring(GetCurrentProcessId()) +
       L" --obs-plugin-pipe=" + pipe_name + L" --obs-plugin-ws-port=" + std::to_wstring(target.port);
+  if (open_control_pipe()) command += L" --obs-plugin-control-pipe=" + control_pipe_name;
   if (!target.password.empty())
     command += L" --obs-plugin-ws-password=" + std::wstring(target.password.begin(), target.password.end());
   wchar_t profile[32768];
@@ -204,11 +283,15 @@ bool start_companion()
   startup.cb = sizeof(startup);
   if (!CreateProcessW(executable.c_str(), command.data(), nullptr, nullptr, FALSE, 0,
                       nullptr, executable.parent_path().c_str(), &startup, &process)) {
+    close_control_pipe();
     log("Companion launch failed. Check that the companion is installed alongside the plugin.");
     return false;
   }
   CloseHandle(process.hThread);
-  CloseHandle(process.hProcess);
+  if (control_pipe != INVALID_HANDLE_VALUE) {
+    control_process = process.hProcess;
+    control_pid = process.dwProcessId;
+  } else CloseHandle(process.hProcess);
   return true;
 }
 
@@ -257,6 +340,7 @@ void CALLBACK attach_when_ready(HWND, UINT, UINT_PTR, DWORD)
   }
   if (!browser_panel->initialized() || !companion_ready()) return;
   stop_timer();
+  if (control_pipe != INVALID_HANDLE_VALUE) control_timer = SetTimer(nullptr, 0, 50, service_control_pipe);
   const auto add = symbol<AddDock>(L"obs-frontend-api.dll", "obs_frontend_add_dock_by_id");
   const auto url = "http://127.0.0.1:" + std::to_string(dock_port) + "/#" + key;
   auto *widget = add ? browser_panel->create_widget(nullptr, url, nullptr) : nullptr;
@@ -291,8 +375,10 @@ void start(void *)
 
 void on_event(int event, void *)
 {
+  streamPresetEvent(event);
   if (event == finished_loading) start(nullptr);
   if (event == frontend_exit) {
+    close_control_pipe();
     stop_timer();
     if (readiness_pipe != INVALID_HANDLE_VALUE) CloseHandle(readiness_pipe);
     readiness_pipe = INVALID_HANDLE_VALUE;
@@ -321,6 +407,7 @@ __declspec(dllexport) bool obs_module_load()
 
 __declspec(dllexport) void obs_module_unload()
 {
+  close_control_pipe();
   stop_timer();
   if (readiness_pipe != INVALID_HANDLE_VALUE) CloseHandle(readiness_pipe);
   readiness_pipe = INVALID_HANDLE_VALUE;

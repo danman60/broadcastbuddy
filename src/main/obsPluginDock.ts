@@ -15,7 +15,7 @@ import { createLogger } from './logger'
 import { getStationCaptureStatus, configureStationCapture, refreshStationPreview, retryBook, saveFrame, type StationFeedRoute } from './services/stationCapture'
 import { PACED_SOURCE_KIND } from './services/stationMedia'
 import { cameraTrackingMode, cameraTrackingSpeed, cameraTrackingState, cameraTrackingZoom, goHomeViaCamera, readTail2Battery, recallCameraPreset, resetCameraConnection } from './services/cameraDirector'
-import { isTrackingMode, isTrackingSpeed, isTrackingZoom } from '../shared/obsPlugin'
+import { isTrackingMode, isTrackingSpeed, isTrackingZoom, STREAM_PRESETS, type StreamPresetStatus } from '../shared/obsPlugin'
 import { chooseCaptureFolder, openCaptureFolder, serveBrowseCopy } from './stationCaptureIpc'
 import * as obs from './services/obsConnection'
 import * as settings from './services/settings'
@@ -24,6 +24,7 @@ import { cancelDockPresetHold, dockPresetGesture, getDockPresetFeedback } from '
 import { dockAudienceEvent, openDockAudienceWatch, readDockAudience } from './services/dockAudience'
 import { cameraExposureCompensation, cameraImage } from './services/tail2Image'
 import { dockCameraPeak, dockCameraVolume } from './services/dockAudio'
+import { requestObsDockNative } from './services/obsDockNative'
 
 const log = createLogger('obsPluginDock')
 const inputName = 'BroadcastBuddy Tail 2'
@@ -35,6 +36,7 @@ let currentSession: ObsPluginSession | undefined
 let openCompanion: () => void
 
 const pipePrefix = '\\\\.\\pipe\\BroadcastBuddyObs-'
+const controlPipePrefix = '\\\\.\\pipe\\BroadcastBuddyObsControl-'
 
 export interface ObsPluginSession {
   key: string
@@ -42,6 +44,25 @@ export interface ObsPluginSession {
   parent: number
   obsPort: number
   password?: string
+  controlPipe?: string
+}
+
+async function streamPreset(mode: unknown, profileRevision: unknown): Promise<StreamPresetStatus> {
+  if (mode !== undefined && !STREAM_PRESETS.some((preset) => preset.id === mode)) throw new Error('Choose Full or Slim.')
+  if (mode !== undefined && !Number.isSafeInteger(profileRevision)) throw new Error('Read the OBS profile before choosing a mode.')
+  const session = currentSession
+  if (!session?.controlPipe) throw new Error('Stream modes require the updated BroadcastBuddy OBS plugin.')
+  const result = await requestObsDockNative(session.controlPipe, { action: 'stream-preset', mode, profileRevision })
+    .catch(() => { throw new Error('Could not reach OBS stream controls.') }) as Partial<StreamPresetStatus> & { ok?: boolean; error?: string }
+  if (!result?.ok) throw new Error(result?.error || 'OBS did not confirm the stream mode.')
+  if (currentSession !== session || (result.mode !== 'full' && result.mode !== 'slim' && result.mode !== 'custom') ||
+      typeof result.resolution !== 'string' || !/^\d+x\d+$/.test(result.resolution) || typeof result.bitrate !== 'number' ||
+      !Number.isSafeInteger(result.bitrate) || result.bitrate <= 0 || typeof result.locked !== 'boolean' ||
+      typeof result.profileRevision !== 'number' || !Number.isSafeInteger(result.profileRevision)) {
+    throw new Error('OBS did not confirm the stream mode.')
+  }
+  return { mode: result.mode, resolution: result.resolution, bitrate: result.bitrate, locked: result.locked,
+    profileRevision: result.profileRevision }
 }
 
 export function obsPluginSession(args: readonly string[]): ObsPluginSession | undefined {
@@ -51,11 +72,14 @@ export function obsPluginSession(args: readonly string[]): ObsPluginSession | un
   const parent = Number(value('--obs-plugin-parent='))
   const obsPort = Number(value('--obs-plugin-ws-port='))
   const password = value('--obs-plugin-ws-password=')
+  const controlPipe = value('--obs-plugin-control-pipe=')
   if (!key || !/^[a-f0-9]{64}$/.test(key) || !pipe?.startsWith(pipePrefix) ||
       !/^[a-f0-9]{64}$/.test(pipe.slice(pipePrefix.length)) || !Number.isSafeInteger(parent) || parent < 1 ||
       !Number.isSafeInteger(obsPort) || obsPort < 0 || obsPort > 65535) return undefined
   return { key, pipe, parent, obsPort, password: password && /^(?:[a-f0-9]{2}){1,1024}$/.test(password)
-    ? Buffer.from(password, 'hex').toString('utf8') : undefined }
+    ? Buffer.from(password, 'hex').toString('utf8') : undefined,
+  controlPipe: controlPipe?.startsWith(controlPipePrefix) && /^[a-f0-9]{64}$/.test(controlPipe.slice(controlPipePrefix.length))
+    ? controlPipe : undefined }
 }
 
 function announceDock(session: ObsPluginSession, port: number, attempt = 0): void {
@@ -244,11 +268,12 @@ export function startObsPluginDock(session: ObsPluginSession, showCompanion: () 
     const bearer = /^Bearer ([a-f0-9]{64})$/i.exec(req.get('Authorization') ?? '')?.[1]
     if (!valid(bearer)) { res.sendStatus(401); return }
     try {
-      const { config, id, frame, preset, gesture, host, inverted, speeds, zoom, eventId, streamId, image, mode, trackingSpeed, ev, volume } = req.body ?? {}
+      const { config, id, frame, preset, gesture, host, inverted, speeds, zoom, eventId, streamId, image, mode, trackingSpeed, ev, volume, profileRevision } = req.body ?? {}
       let result: unknown = null
       switch (req.params.action) {
+        case 'stream-preset': result = await streamPreset(mode, profileRevision); break
         case 'status': result = { config: settings.get('stationCapture'), status: getStationCaptureStatus() }; break
-        case 'event-audience': result = await readDockAudience(eventId, streamId); break
+        case 'event-audience': result = await readDockAudience(eventId, streamId, currentSession?.controlPipe); break
         case 'event-audience-config': result = dockAudienceEvent(eventId); break
         case 'event-audience-watch': await openDockAudienceWatch(eventId, streamId); break
         case 'camera-image': result = await cameraImage(image); break

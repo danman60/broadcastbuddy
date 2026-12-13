@@ -3,13 +3,15 @@ import { createRoot } from 'react-dom/client'
 import {
   PRESET_HOLD_MS, TRACKING_MODE_CHOICES, TRACKING_SPEED_CHOICES, TRACKING_ZOOM_CHOICES,
   type CameraBatteryStatus, type CameraTrackingMode, type DockEventAudience, type PresetFeedback,
-  type PresetGesture, type TrackingMode, type TrackingSpeed, type TrackingZoom,
+  type PresetGesture, type StreamPreset, type StreamPresetStatus, type TrackingMode, type TrackingSpeed, type TrackingZoom,
 } from '../shared/obsPlugin'
 import type { StationCaptureStatus } from '../shared/stationCapture'
 import { XBOX_MOTION_LIMITS, type XboxMotionSpeeds } from '../shared/xboxMotion'
 import type { Tail2ExposureCompensation, Tail2Image, Tail2ImageChange } from '../shared/tail2Image'
 import { DockExposureSlider, DockImageControls } from './components/DockImageControls'
 import { DockCameraAudio } from './components/DockCameraAudio'
+import { DockStreamPreset } from './components/DockStreamPreset'
+import { viewerIssues } from './lib/viewerIssues'
 import {
   photoCaptureLabel, StationCaptureSettingsFields, useStationCapture, type StationCaptureSettingsClient,
 } from './components/StationCapturePanel'
@@ -27,7 +29,7 @@ async function control<T>(action: string, params: object = {}): Promise<T> {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
     body: JSON.stringify(params),
-    signal: action === 'camera-audio-peak' ? AbortSignal.timeout(1_500)
+    signal: action === 'camera-audio-peak' ? AbortSignal.timeout(1_500) : action === 'event-audience' ? AbortSignal.timeout(12_000)
       : action === 'status' || action === 'tracking-status' || action === 'preset-feedback'
         ? AbortSignal.timeout(10_000) : undefined,
   })
@@ -41,6 +43,7 @@ const requestCameraImage = (image?: Tail2ImageChange) => control<Tail2Image>('ca
 const requestExposure = (ev?: number) => control<Tail2ExposureCompensation>('camera-ev', { ev })
 const readCameraPeak = () => control<number | null>('camera-audio-peak')
 const requestCameraVolume = (volume?: number) => control<number>('camera-audio-volume', { volume })
+const requestStreamPreset = (mode?: StreamPreset, profileRevision?: number) => control<StreamPresetStatus>('stream-preset', { mode, profileRevision })
 
 const client: StationCaptureSettingsClient = {
   stationStatus: () => control('status'),
@@ -156,27 +159,24 @@ function useTrackingStatus() {
   return { status, flash, confirmMode }
 }
 
-function EventPanel({ active }: { active: boolean }) {
+function useDockEvent() {
   const [eventId, setEventId] = useState<string>()
-  const [eventInput, setEventInput] = useState('')
   const [streamId, setStreamId] = useState('')
   const resolvedStream = useRef('')
   const [streams, setStreams] = useState<DockEventAudience['streams']>([])
   const [audience, setAudience] = useState<DockEventAudience | null>(null)
   const [error, setError] = useState('')
-  const [actionError, setActionError] = useState('')
   const [connectionRevision, setConnectionRevision] = useState(0)
 
   useEffect(() => {
     let mounted = true
     void control<string>('event-audience-config').then((value) => {
-      if (mounted) { setEventId(value); setEventInput(value) }
+      if (mounted) setEventId(value)
     }, (failure: Error) => { if (mounted) setError(failure.message) })
     return () => { mounted = false }
   }, [])
 
   useEffect(() => {
-    if (!active) { setAudience(null); return }
     if (!eventId) return
     let mounted = true
     let timer: ReturnType<typeof setTimeout>
@@ -200,19 +200,86 @@ function EventPanel({ active }: { active: boolean }) {
     }
     void refresh()
     return () => { mounted = false; clearTimeout(timer) }
-  }, [active, connectionRevision, eventId, streamId])
+  }, [connectionRevision, eventId, streamId])
 
   const current = audience && (!streamId || audience.selected.id === streamId) ? audience : null
+  return {
+    eventId, error, current, streams,
+    selectedStreamId: streamId || resolvedStream.current || streams[0]?.id || '',
+    selectStream(value: string) {
+      setError('')
+      setAudience(null)
+      setStreamId(value)
+    },
+    async selectEvent(input: string) {
+      const value = await control<string>('event-audience-config', { eventId: input })
+      resolvedStream.current = ''
+      setAudience(null)
+      setStreams([])
+      setStreamId('')
+      setError('')
+      setEventId(value)
+      setConnectionRevision((revision) => revision + 1)
+    },
+  }
+}
+
+type DockEvent = ReturnType<typeof useDockEvent>
+
+function BroadcastAlerts({ monitor, openChat }: { monitor: DockEvent; openChat: () => void }) {
+  const { eventId, current, error } = monitor
+  const show = current?.streams.find(({ id }) => id === current.selected.id)
+  const showTime = show?.scheduledStart && Number.isFinite(Date.parse(show.scheduledStart))
+    ? new Date(show.scheduledStart).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : null
+  let connection = 'Checking event'
+  let tone = 'wait'
+  if (error) { connection = 'Event monitor unavailable'; tone = 'warn' }
+  else if (eventId === '') connection = 'Event monitor · Connect'
+  else if (current?.destination === 'mismatch') { connection = 'Wrong OBS destination'; tone = 'warn' }
+  else if (current?.obs?.reconnecting) { connection = 'OBS reconnecting'; tone = 'warn' }
+  else if (current?.cloudflare.live === true) {
+    connection = current.destination === 'match' && current.obs?.streaming ? 'Live on Cloudflare' : 'Cloudflare live · OBS unverified'
+    tone = current.destination === 'match' && current.obs?.streaming ? 'live' : 'warn'
+  } else if (current?.cloudflare.live === false) {
+    if (current.obs?.streaming) { connection = 'Cloudflare awaiting feed'; tone = 'warn' }
+    else connection = current.destination === 'match' ? 'Destination verified · Off air' : 'Off air · Destination unverified'
+  } else if (current) {
+    connection = current.destination === 'match' ? 'Destination verified · Feed unknown' : 'Cloudflare status unavailable'
+    tone = 'warn'
+  }
+
+  const chat = current?.messages ?? []
+  const flagged = chat.map((message) => ({ message, issues: viewerIssues(message.text) })).filter(({ issues }) => issues.length)
+  const issue = flagged.at(-1)
+  const preview = issue?.message ?? chat.at(-1)
+  return <section className="dock-broadcast-alerts" aria-label="Broadcast and viewer alerts">
+    <div className="dock-broadcast-status" data-tone={tone} role="status" title={error || show?.title}>
+      <strong>{connection}</strong>
+      {showTime && show?.scheduledStart ? <time dateTime={show.scheduledStart} title={show.title}>{showTime}</time>
+        : show && <span title={show.title}>{show.title}</span>}
+      {showTime && show && show.title !== showTime && <span className="dock-broadcast-title">{show.title}</span>}
+    </div>
+    {preview && current?.selected.chatEnabled && <button type="button" className="dock-chat-preview"
+      data-issue={Boolean(issue)} onClick={openChat} aria-label="Open viewer chat">
+      <span className="dock-chat-label">{issue ? `${issue.issues.join(' / ')} report` : 'Viewer chat'}</span>
+      <span className="dock-chat-text" title={`${preview.author}: ${preview.text}`}>{preview.author}: {preview.text}</span>
+    </button>}
+  </section>
+}
+
+function EventPanel({ monitor }: { monitor: DockEvent }) {
+  const { eventId, error, current, streams, selectedStreamId, selectStream, selectEvent } = monitor
+  const [eventInput, setEventInput] = useState('')
+  const [actionError, setActionError] = useState('')
+  useEffect(() => { setEventInput(eventId ?? '') }, [eventId])
   const live = current?.cloudflare.live
   const liveViewers = current?.cloudflare.viewers ?? null
   return (
     <section className="dock-section dock-event" aria-label="Event monitor">
       {streams.length > 0 && <label className="dock-event-choice">Show
-        <select value={streamId || resolvedStream.current || streams[0].id} onChange={(event) => {
+        <select value={selectedStreamId} onChange={(event) => {
           setActionError('')
-          setError('')
-          setAudience(null)
-          setStreamId(event.target.value)
+          selectStream(event.target.value)
         }}>
           {streams.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
         </select>
@@ -227,7 +294,7 @@ function EventPanel({ active }: { active: boolean }) {
         </div>
         <p className="dock-event-caption">Cloudflare Stream</p>
         <div className="dock-row">
-          <h2>Viewer chat</h2>
+          <h2 id="dock-viewer-chat" tabIndex={-1}>Viewer chat</h2>
           {current.selected.watchSlug && <button type="button" className="dock-text" onClick={() => {
             setActionError('')
             void control('event-audience-watch', { eventId, streamId: current.selected.id }).catch((failure: Error) => setActionError(failure.message))
@@ -236,11 +303,13 @@ function EventPanel({ active }: { active: boolean }) {
         {!current.selected.chatEnabled ? <p className="dock-event-caption">Chat is off for this show.</p>
           : current.messages.length === 0 ? <p className="dock-event-caption">No messages yet.</p>
             : <ol className="dock-event-messages" aria-label="Recent viewer messages">
-              {[...current.messages].reverse().map(({ id, author, text, createdAt }) => (
-                <li key={id}><strong>{author}</strong><time dateTime={createdAt}>
+              {[...current.messages].reverse().map(({ id, author, text, createdAt }) => {
+                const issues = viewerIssues(text)
+                return <li key={id} data-issue={Boolean(issues.length)}><strong>{author}</strong><time dateTime={createdAt}>
                   {new Date(createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
-                </time><p>{text}</p></li>
-              ))}
+                </time>{issues.length > 0 && <span className="dock-chat-label">{issues.join(' / ')} report</span>}
+                  <p>{text}</p></li>
+              })}
             </ol>}
       </>}
       {actionError && <p className="dock-notice" role="status">{actionError}</p>}
@@ -249,15 +318,7 @@ function EventPanel({ active }: { active: boolean }) {
         <form onSubmit={(event) => {
           event.preventDefault()
           setActionError('')
-          void control<string>('event-audience-config', { eventId: eventInput }).then((value) => {
-            resolvedStream.current = ''
-            setAudience(null)
-            setStreams([])
-            setStreamId('')
-            setError('')
-            setEventId(value)
-            setConnectionRevision((revision) => revision + 1)
-          }, (failure: Error) => setActionError(failure.message))
+          void selectEvent(eventInput).catch((failure: Error) => setActionError(failure.message))
         }}>
           <label className="dock-event-choice">CommandCentered event ID
             <input value={eventInput} onChange={(event) => setEventInput(event.target.value)} required />
@@ -610,6 +671,7 @@ function MovementSpeeds() {
 
 function ObsPlugin() {
   const capture = useStationCapture(client)
+  const eventMonitor = useDockEvent()
   const { status, statusError, writing, notice: captureNotice } = capture
   const [host, setHost] = useState('')
   const [notice, setNotice] = useState('')
@@ -751,12 +813,18 @@ function ObsPlugin() {
           aria-controls="event-panel" tabIndex={activeTab === 'event' ? 0 : -1} onClick={() => setActiveTab('event')}>Event</button>
       </div>
       <CaptureSummary status={status} error={statusError} />
+      <BroadcastAlerts monitor={eventMonitor} openChat={() => {
+        setActiveTab('event')
+        requestAnimationFrame(() => document.getElementById('dock-viewer-chat')?.focus())
+      }} />
       <DockCameraAudio readPeak={readCameraPeak} requestVolume={requestCameraVolume} />
       <div id="show-panel" className="dock-show-panel" role="tabpanel" aria-labelledby="show-tab" hidden={activeTab !== 'show'}>
         <iframe ref={showFrame} src="/show-controls" title="BroadcastBuddy show controls" />
       </div>
       <div id="event-panel" role="tabpanel" aria-labelledby="event-tab" hidden={activeTab !== 'event'}>
-        <EventPanel active={activeTab === 'event'} />
+        <DockStreamPreset active={activeTab === 'event'}
+          outputActive={Boolean(eventMonitor.current?.obs?.streaming || status?.recording)} request={requestStreamPreset} />
+        <EventPanel monitor={eventMonitor} />
       </div>
       <div id="camera-panel" role="tabpanel" aria-labelledby="camera-tab" hidden={activeTab !== 'camera'}>
         <section className="dock-section" aria-label="Camera controls">

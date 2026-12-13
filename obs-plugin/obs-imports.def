@@ -9,3 +9,35 @@ os_gettime_ns
   blog
   obs_add_tick_callback
   obs_remove_tick_callback
+  bfree
+  obs_get_video_info
+  obs_enum_outputs
+  obs_output_active
+  obs_output_reconnecting
+  obs_output_get_last_error
+  obs_output_get_service
+  obs_output_release
+  obs_service_get_id
+  obs_service_get_settings
+  obs_data_create_from_json_file
+  obs_data_create_from_json_file_safe
+  obs_data_create_from_json
+  obs_data_create
+  obs_data_has_user_value
+  obs_data_release
+  obs_data_get_json
+  obs_data_save_json_safe
+  obs_data_get_string
+  obs_data_get_int
+  obs_data_set_bool
+  obs_data_set_string
+  obs_data_set_int
+  config_get_string
+  config_get_bool
+  config_get_uint
+  config_set_bool
+  config_set_string
+  config_set_uint
+  config_has_user_value
+  config_remove_value
+  config_save_safe
