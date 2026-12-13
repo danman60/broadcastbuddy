@@ -399,9 +399,11 @@ export async function saveProgramCameraPreset(preset: number): Promise<void> {
   const read = async () => {
     const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(2_000) })
     if (!response.ok) throw new Error('Could not read Tail 2 presets.')
-    const { presetlist } = await response.json() as { presetlist?: { id: number; name?: string }[] }
-    if (!Array.isArray(presetlist)) throw new Error('The Tail 2 did not return its presets.')
-    return presetlist.find(({ id }) => id === preset)
+    type CameraPreset = { id: number; name?: string }
+    const { presetList, presetlist } = await response.json() as { presetList?: CameraPreset[]; presetlist?: CameraPreset[] }
+    const presets = presetList ?? presetlist
+    if (!Array.isArray(presets)) throw new Error('The Tail 2 did not return its presets.')
+    return presets.find(({ id }) => id === preset)
   }
   const original = await read()
   const name = original?.name ?? Buffer.from(`P${preset}`).toString('base64')
