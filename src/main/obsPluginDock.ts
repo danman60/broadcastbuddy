@@ -14,8 +14,8 @@ import { defaultXboxMotionSpeeds, isXboxMotionSpeeds } from '../shared/xboxMotio
 import { createLogger } from './logger'
 import { getStationCaptureStatus, configureStationCapture, refreshStationPreview, retryBook, saveFrame, type StationFeedRoute } from './services/stationCapture'
 import { PACED_SOURCE_KIND } from './services/stationMedia'
-import { cameraTrackingState, cameraTrackingZoom, goHomeViaCamera, readTail2Battery, recallCameraPreset, resetCameraConnection } from './services/cameraDirector'
-import { isTrackingZoom } from '../shared/obsPlugin'
+import { cameraTrackingMode, cameraTrackingSpeed, cameraTrackingState, cameraTrackingZoom, goHomeViaCamera, readTail2Battery, recallCameraPreset, resetCameraConnection } from './services/cameraDirector'
+import { isTrackingMode, isTrackingSpeed, isTrackingZoom } from '../shared/obsPlugin'
 import { chooseCaptureFolder, openCaptureFolder, serveBrowseCopy } from './stationCaptureIpc'
 import * as obs from './services/obsConnection'
 import * as settings from './services/settings'
@@ -243,7 +243,7 @@ export function startObsPluginDock(session: ObsPluginSession, showCompanion: () 
     const bearer = /^Bearer ([a-f0-9]{64})$/i.exec(req.get('Authorization') ?? '')?.[1]
     if (!valid(bearer)) { res.sendStatus(401); return }
     try {
-      const { config, id, frame, preset, gesture, host, inverted, speeds, zoom, eventId, streamId, image } = req.body ?? {}
+      const { config, id, frame, preset, gesture, host, inverted, speeds, zoom, eventId, streamId, image, mode, trackingSpeed } = req.body ?? {}
       let result: unknown = null
       switch (req.params.action) {
         case 'status': result = { config: settings.get('stationCapture'), status: getStationCaptureStatus() }; break
@@ -253,10 +253,20 @@ export function startObsPluginDock(session: ObsPluginSession, showCompanion: () 
         case 'camera-image': result = await cameraImage(image); break
         case 'camera-battery': result = await readTail2Battery(); break
         case 'tracking-status': {
-          const [tracking, zoom] = await Promise.all([cameraTrackingState(), cameraTrackingZoom().catch(() => null)])
-          result = { tracking, zoom }
+          const [mode, zoom] = await Promise.all([cameraTrackingMode(), cameraTrackingZoom().catch(() => null)])
+          result = { tracking: mode === null ? null : mode !== 'none', mode, zoom }
           break
         }
+        case 'tracking-mode':
+          if (mode !== undefined && !isTrackingMode(mode)) throw new Error('Choose Off, Single or Group.')
+          result = await cameraTrackingMode(mode)
+          if (mode !== undefined && result === null) throw new Error('Connect the Tail 2 to change tracking mode.')
+          break
+        case 'tracking-speed':
+          if (trackingSpeed !== undefined && !isTrackingSpeed(trackingSpeed)) throw new Error('Choose a supported tracking speed.')
+          result = await cameraTrackingSpeed(trackingSpeed)
+          if (trackingSpeed !== undefined && result === null) throw new Error('Connect the Tail 2 to change tracking speed.')
+          break
         case 'tracking-zoom': {
           if (zoom !== undefined && !isTrackingZoom(zoom)) throw new Error('Choose a supported Auto Zoom level.')
           result = await cameraTrackingZoom(zoom)

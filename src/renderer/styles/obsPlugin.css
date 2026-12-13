@@ -88,6 +88,16 @@
 .obs-dock .dock-icon { flex: none; width: 34px; color: var(--text-secondary); }
 .dock-icon svg { height: 17px; width: 17px; }
 .dock-tracking-status { gap: 6px; flex: 1; color: var(--text-secondary); }
+.obs-dock button.dock-tracking-status { min-width: 0; padding: 4px 5px; justify-content: flex-start; text-align: left; }
+.obs-dock .dock-tracking-status svg:last-child { margin-left: auto; width: 12px; }
+.dock-mode-options { margin-top: 3px; }
+.obs-dock #dock-tracking-mode .dock-mode-options button {
+  flex: 1;
+  min-width: 0;
+  justify-content: center;
+  padding-inline: 5px;
+  white-space: nowrap;
+}
 .dock-tracking-status span { display: inline; }
 .dock-tracking-status svg { width: 16px; height: 16px; }
 .dock-tracking-status strong { color: var(--text-primary); }

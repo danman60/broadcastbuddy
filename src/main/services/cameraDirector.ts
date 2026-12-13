@@ -28,7 +28,8 @@ import * as os from 'os'
 import { createLogger } from '../logger'
 import * as settings from './settings'
 import type { AppSettings } from '../../shared/types'
-import { isTrackingZoom, TRACKING_ZOOM_CHOICES, type CameraBatteryStatus, type TrackingZoom } from '../../shared/obsPlugin'
+import { isCameraTrackingMode, isTrackingSpeed, isTrackingZoom, TRACKING_SPEED_CHOICES, TRACKING_ZOOM_CHOICES,
+  type CameraBatteryStatus, type CameraTrackingMode, type TrackingMode, type TrackingSpeed, type TrackingZoom } from '../../shared/obsPlugin'
 
 const logger = createLogger('camera')
 
@@ -301,34 +302,95 @@ export function cameraTrackingZoom(next?: TrackingZoom | -1 | 1): Promise<Tracki
   return operation
 }
 
-async function readTrackingMode(url: string): Promise<boolean> {
+async function readTrackingMode(url: string): Promise<CameraTrackingMode> {
   const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(2_000) })
   if (!response.ok) throw new Error('The Tail 2 tracking status is unavailable.')
   const { mode } = await response.json() as { mode?: unknown }
-  if (typeof mode !== 'string' || !mode) throw new Error('The Tail 2 tracking status is unavailable.')
-  return mode !== 'none'
+  if (!isCameraTrackingMode(mode)) throw new Error('The Tail 2 tracking status is unavailable.')
+  return mode
 }
 
-let trackingQueue: Promise<boolean | null> = Promise.resolve(null)
+let trackingQueue: Promise<void> = Promise.resolve()
+let trackingEndpointGeneration = 0
+settings.onCameraEndpointChange(() => { trackingEndpointGeneration++ })
 
-export function cameraTrackingState(action?: boolean | 'toggle'): Promise<boolean | null> {
-  const url = programCameraSdkUrl('ai/workmode')
-  if (!url) return Promise.resolve(null)
+function queueTracking<T>(path: string, readOnly: boolean, target: 'dock' | 1 | 2,
+  command: (url: string, checkEndpoint: () => void) => Promise<T>): Promise<T | null> {
+  const configured = settings.getAll()
+  const host = target === 'dock' ? configured.cameraHost?.trim() || DEFAULT_CAMERA_HOST : resolveCameraHostFor(target, configured)
+  if (!host || !/^[a-z0-9][a-z0-9.-]{0,252}$/i.test(host)) return Promise.resolve(null)
+  const port = target === 'dock' ? resolvePort(configured) : resolvePortForHost(host, configured)
+  const url = `http://${host}:${port}/camera/sdk/${path}`
+  const generation = trackingEndpointGeneration
+  const checkEndpoint = () => {
+    if (generation !== trackingEndpointGeneration) throw new Error('The camera changed. Reopen Tracking to read its settings.')
+  }
   const operation = trackingQueue.then(async () => {
-    if (action === undefined) return readTrackingMode(url)
-    const on = action === 'toggle' ? !await readTrackingMode(url) : action
-    const response = await fetch(url, { method: 'PUT', redirect: 'error', signal: AbortSignal.timeout(2_000),
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode: on ? 'humanTrackingSingleMode' : 'none' }),
-    })
-    if (!response.ok || await readTrackingMode(url) !== on) {
-      throw new Error('The Tail 2 did not confirm the tracking change.')
-    }
-    settings.set('cameraAutoMode', on)
-    return on
+    checkEndpoint()
+    const result = await command(url, checkEndpoint)
+    checkEndpoint()
+    return result
   })
-  trackingQueue = operation.catch(() => null)
-  return action === undefined ? trackingQueue : operation
+  trackingQueue = operation.then(() => undefined, () => undefined)
+  return readOnly ? operation.catch(() => null) : operation
+}
+
+async function writeTrackingSetting(url: string, body: object, message: string) {
+  const response = await fetch(url, { method: 'PUT', redirect: 'error', signal: AbortSignal.timeout(2_000),
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  if (!response.ok) throw new Error(message)
+}
+
+export function cameraTrackingMode(action?: TrackingMode | boolean | 'toggle'): Promise<CameraTrackingMode | null> {
+  return queueTracking('ai/workmode', action === undefined, 'dock', async (url, checkEndpoint) => {
+    const endpoint = new URL(url).origin
+    function remember(mode: CameraTrackingMode) {
+      if (mode !== 'humanTrackingSingleMode' && mode !== 'humanTrackingGroupMode') return
+      const modes = settings.get('cameraHumanTrackingModes') ?? {}
+      if (modes[endpoint] !== mode) settings.set('cameraHumanTrackingModes', { ...modes, [endpoint]: mode })
+    }
+    const current = await readTrackingMode(url)
+    checkEndpoint()
+    remember(current)
+    if (action === undefined) return current
+
+    let next: TrackingMode | CameraTrackingMode | boolean = action === 'toggle' ? current === 'none' : action
+    if (next === true) next = current === 'none' ? settings.get('cameraHumanTrackingModes')?.[endpoint] ?? 'humanTrackingSingleMode' : current
+    if (next === false) next = 'none'
+    if (next !== current) {
+      const error = 'The Tail 2 did not confirm the tracking mode.'
+      await writeTrackingSetting(url, { mode: next }, error)
+      const verified = await readTrackingMode(url)
+      checkEndpoint()
+      if (verified !== next) throw new Error(error)
+      remember(verified)
+    }
+    settings.set('cameraAutoMode', next !== 'none')
+    return next
+  })
+}
+
+export async function cameraTrackingState(action?: boolean | 'toggle'): Promise<boolean | null> {
+  const mode = await cameraTrackingMode(action)
+  return mode === null ? null : mode !== 'none'
+}
+
+export function cameraTrackingSpeed(next?: TrackingSpeed): Promise<TrackingSpeed | null> {
+  return queueTracking('ai/trackspeed', next === undefined, 'dock', async (url) => {
+    const error = 'The Tail 2 did not confirm the tracking speed.'
+    if (next) await writeTrackingSetting(url, next.speed === 'customized'
+      ? { speed: next.speed, horizontalSpeed: next.horizontalSpeed, verticalSpeed: next.verticalSpeed }
+      : { speed: next.speed }, error)
+    const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(2_000) })
+    if (!response.ok) throw new Error(next ? error : 'The Tail 2 tracking speed is unavailable.')
+    const readback: unknown = await response.json()
+    if (!isTrackingSpeed(readback) || (next && (next.speed !== readback.speed ||
+      (next.speed === 'customized' && readback.speed === 'customized' &&
+        (next.horizontalSpeed !== readback.horizontalSpeed || next.verticalSpeed !== readback.verticalSpeed))))) throw new Error(error)
+    return readback.speed === 'customized'
+      ? { speed: readback.speed, horizontalSpeed: readback.horizontalSpeed, verticalSpeed: readback.verticalSpeed }
+      : { speed: readback.speed }
+  })
 }
 
 export async function saveProgramCameraPreset(preset: number): Promise<void> {
@@ -1267,9 +1329,16 @@ export function deleteCameraPreset(id: number): void {
   withCam('delete-preset', (cam) => cam.deletePreset(id))
 }
 
+function writePanelTracking(path: 'ai/workmode' | 'ai/trackspeed', body: object,
+  target: 1 | 2 = getActiveCameraId() === 2 && resolveCameraHostFor(2) ? 2 : 1): void {
+  void queueTracking(path, false, target, (url) => writeTrackingSetting(url, body, 'The Tail 2 rejected the tracking setting.'))
+    .catch((error) => logger.warn('Camera tracking change failed:', error))
+}
+
 /** Set the OBSBOT tracking-speed mode (0–5). */
 export function setCameraTrackingSpeed(mode: number): void {
-  withCam('set-tracking-speed', (cam) => cam.setTrackingSpeed(mode))
+  const choice = TRACKING_SPEED_CHOICES[mode]
+  if (choice) writePanelTracking('ai/trackspeed', { speed: choice.value })
 }
 
 /** Tracking / framing / zoom controls (the live "OBSBOT Center replacement" suite). */
@@ -1282,10 +1351,12 @@ export type CameraControl =
   | { kind: 'record'; on: boolean }
 
 export function setCameraControl(c: CameraControl): void {
+  if (c.kind === 'trackingSpeed') return setCameraTrackingSpeed(c.mode)
+  if (c.kind === 'aiMode') {
+    return writePanelTracking('ai/workmode', { mode: c.mode === 1 ? 'humanTrackingGroupMode' : 'humanTrackingSingleMode' })
+  }
   withCam(`ctrl:${c.kind}`, (cam) => {
     switch (c.kind) {
-      case 'trackingSpeed': cam.setTrackingSpeed(c.mode); break
-      case 'aiMode': cam.setAiMode(c.mode); break
       case 'autoZoom': cam.setAutoZoom(c.aiMode, c.tier); break
       case 'onlyMe': cam.setOnlyMe(c.on); break
       case 'zoomLevel': cam.setZoom(c.level); break
@@ -1329,14 +1400,14 @@ export function zoomCameraVelocity(dir: 'in' | 'out', speed: number, stop = fals
 
 /** Master AI tracking on/off (used by the auto/manual interlock + toggle). */
 export function setCameraAiEnable(on: boolean): void {
-  withCam('set-ai-enable', (cam) => cam.setAiEnable(on))
+  writePanelTracking('ai/workmode', { mode: on ? 'humanTrackingSingleMode' : 'none' })
 }
 
 /** Per-camera AI tracking on/off. Backs the dual-Xbox interlock: deflecting a
  *  stick disables THAT camera's AI (not just the active one), so a manual drive
  *  on camera 2 isn't fought by its tracker. */
 export function setCameraAiEnableFor(id: 1 | 2, on: boolean): void {
-  withCamFor(id, 'set-ai-enable', (cam) => cam.setAiEnable(on))
+  writePanelTracking('ai/workmode', { mode: on ? 'humanTrackingSingleMode' : 'none' }, id)
 }
 
 // ── Routine cadence: operator self-heal + lifecycle hooks ─────────────────────

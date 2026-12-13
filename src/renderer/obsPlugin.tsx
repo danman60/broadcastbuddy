@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
-  PRESET_HOLD_MS, TRACKING_ZOOM_CHOICES, type CameraBatteryStatus, type DockEventAudience, type PresetFeedback, type PresetGesture, type TrackingZoom,
+  PRESET_HOLD_MS, TRACKING_MODE_CHOICES, TRACKING_SPEED_CHOICES, TRACKING_ZOOM_CHOICES,
+  type CameraBatteryStatus, type CameraTrackingMode, type DockEventAudience, type PresetFeedback,
+  type PresetGesture, type TrackingMode, type TrackingSpeed, type TrackingZoom,
 } from '../shared/obsPlugin'
 import type { StationCaptureStatus } from '../shared/stationCapture'
 import { XBOX_MOTION_LIMITS, type XboxMotionSpeeds } from '../shared/xboxMotion'
@@ -120,27 +122,33 @@ function DockDialog({ id, title, dialog, children, onClose }: {
   )
 }
 
-type TrackingStatus = { tracking: boolean | null; zoom: TrackingZoom | null }
+type TrackingStatus = { mode: CameraTrackingMode | null; zoom: TrackingZoom | null }
 
 function useTrackingStatus() {
   const [status, setStatus] = useState<TrackingStatus>()
   const [flash, setFlash] = useState(0)
+  const modeRevision = useRef(0)
   useEffect(() => {
     let mounted = true
     let timer: ReturnType<typeof setTimeout>
     let previousZoom: TrackingZoom | null = null
     async function refresh(): Promise<void> {
-      const next = await control<TrackingStatus>('tracking-status').catch(() => ({ tracking: null, zoom: null }))
+      const revision = modeRevision.current
+      const next = await control<TrackingStatus>('tracking-status').catch(() => ({ mode: null, zoom: null }))
       if (!mounted) return
       if (next.zoom && previousZoom && next.zoom !== previousZoom) setFlash((value) => value + 1)
       previousZoom = next.zoom
-      setStatus(next)
+      setStatus((previous) => revision === modeRevision.current ? next : { mode: previous?.mode ?? null, zoom: next.zoom })
       timer = setTimeout(() => void refresh(), 1_000)
     }
     void refresh()
     return () => { mounted = false; clearTimeout(timer) }
   }, [])
-  return { status, flash }
+  function confirmMode(mode: CameraTrackingMode) {
+    modeRevision.current++
+    setStatus((previous) => ({ mode, zoom: previous?.zoom ?? null }))
+  }
+  return { status, flash, confirmMode }
 }
 
 function EventPanel({ active }: { active: boolean }) {
@@ -325,6 +333,118 @@ function useDockPresets() {
   return { activePress, feedback, error, start, finish, gesture }
 }
 
+function TrackingModeMenu({ mode, confirmMode }: {
+  mode: CameraTrackingMode | null | undefined
+  confirmMode: (mode: CameraTrackingMode) => void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const speedRevision = useRef(0)
+  const writingSpeed = useRef(false)
+  const [open, setOpen] = useState(false)
+  const [speed, setSpeed] = useState<TrackingSpeed | null>(null)
+  const [draft, setDraft] = useState<Extract<TrackingSpeed, { speed: 'customized' }> | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    if (!open) return
+    let mounted = true
+    let timer: ReturnType<typeof setTimeout>
+    async function refresh() {
+      const revision = speedRevision.current
+      if (!writingSpeed.current) {
+        const confirmed = await control<TrackingSpeed | null>('tracking-speed').catch(() => null)
+        if (mounted && revision === speedRevision.current) setSpeed(confirmed)
+      }
+      if (mounted) timer = setTimeout(() => void refresh(), 2_000)
+    }
+    void refresh()
+    return () => { mounted = false; clearTimeout(timer) }
+  }, [open])
+
+  const custom = draft ?? (speed?.speed === 'customized' ? speed : null)
+  const label = TRACKING_MODE_CHOICES.find((choice) => choice.value === mode)?.label ??
+    (mode?.startsWith('animal') ? 'Animal' : mode?.startsWith('object') ? 'Object' : mode === undefined ? 'Checking' : 'Unavailable')
+
+  async function updateSpeed(next: TrackingSpeed) {
+    speedRevision.current++
+    writingSpeed.current = true
+    setBusy(true)
+    setError('')
+    try {
+      const verified = await control<TrackingSpeed | null>('tracking-speed', { trackingSpeed: next })
+      setSpeed(verified)
+    } catch (failure) {
+      setSpeed(null)
+      setError((failure as Error).message)
+    } finally {
+      setDraft(null)
+      writingSpeed.current = false
+      setBusy(false)
+    }
+  }
+
+  async function updateMode(next: TrackingMode) {
+    setBusy(true)
+    setError('')
+    try {
+      confirmMode(await control<CameraTrackingMode>('tracking-mode', { mode: next }))
+    } catch (failure) {
+      setError((failure as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <>
+    <button type="button" className="dock-tracking-status" aria-label={`Tracking settings, ${label}`}
+      data-tracking={Boolean(mode && mode !== 'none')} aria-haspopup="dialog"
+      onClick={() => { setSpeed(null); setDraft(null); setError(''); dialog.current?.showModal(); setOpen(true) }}>
+      <Icon name="track" /><span>Auto tracking <strong>{label}</strong></span><Icon name="down" />
+    </button>
+    <DockDialog id="dock-tracking-mode" title="Tracking" dialog={dialog} onClose={() => setOpen(false)}>
+      <div className="dock-image-controls" aria-busy={busy}>
+        <fieldset disabled={busy}>
+          <legend>Mode</legend>
+          <div className="dock-keys dock-mode-options">
+            {TRACKING_MODE_CHOICES.map(({ value, label: option }) => (
+              <button key={value} type="button" className="dock-key dock-tracking-choice"
+                aria-pressed={value === mode} onClick={() => void updateMode(value)}>{option}</button>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset disabled={busy || !speed}>
+          <legend>Speed</legend>
+          <label className="dock-image-field">Tracking speed
+            <select value={draft?.speed ?? speed?.speed ?? ''} onChange={(event) => {
+              const next = TRACKING_SPEED_CHOICES.find(({ value }) => value === event.target.value)?.value
+              if (next === 'customized') setDraft({ speed: next, horizontalSpeed: 0, verticalSpeed: 0 })
+              else if (next) void updateSpeed({ speed: next })
+            }}>
+              <option value="" disabled>Unavailable</option>
+              {TRACKING_SPEED_CHOICES.map(({ value, label: option }) => <option key={value} value={value}>{option}</option>)}
+            </select>
+          </label>
+          {custom && <>
+            <TrackingAxis label="Pan speed" value={custom.horizontalSpeed} onChange={(horizontalSpeed) => setDraft({ ...custom, horizontalSpeed })} />
+            <TrackingAxis label="Tilt speed" value={custom.verticalSpeed} onChange={(verticalSpeed) => setDraft({ ...custom, verticalSpeed })} />
+            <button type="button" className="dock-key" onClick={() => void updateSpeed(custom)}>Apply speed</button>
+          </>}
+        </fieldset>
+        {busy && <p role="status">Checking Tail 2…</p>}
+        {error && <p role="alert">{error}</p>}
+      </div>
+    </DockDialog>
+  </>
+}
+
+function TrackingAxis({ label, value, onChange }: { label: string; value: number; onChange: (next: number) => void }) {
+  return <label className="dock-image-field">{label}
+    <select value={value} onChange={(event) => onChange(Number(event.target.value))}>
+      {Array.from({ length: 11 }, (_, speed) => <option key={speed} value={speed}>{speed || 'Auto'}</option>)}
+    </select>
+  </label>
+}
+
 function TrackingZoomMenu({ observedZoom, flash }: { observedZoom: TrackingZoom | null | undefined; flash: number }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [zoom, setZoom] = useState<TrackingZoom | null>(null)
@@ -503,10 +623,9 @@ function ObsPlugin() {
   const imageDialog = useRef<HTMLDialogElement>(null)
   const [imageOpen, setImageOpen] = useState(false)
   const guideDialog = useRef<HTMLDialogElement>(null)
-  const { status: tracking, flash: zoomFlash } = useTrackingStatus()
+  const { status: tracking, flash: zoomFlash, confirmMode } = useTrackingStatus()
   const presetHold = useDockPresets()
   const presetStatus = presetHold.feedback
-  const trackingLabel = tracking === undefined ? 'Checking' : tracking.tracking === null ? 'Unavailable' : tracking.tracking ? 'On' : 'Off'
 
   useEffect(() => {
     void control<string>('camera-host').then(setHost, (error: Error) => setSettingsNotice(error.message))
@@ -608,9 +727,7 @@ function ObsPlugin() {
   return (
     <main className="obs-dock" aria-label="BroadcastBuddy">
       <header className="dock-header">
-        <div className="dock-tracking-status" role="status" data-tracking={tracking?.tracking === true}>
-          <Icon name="track" /><span>Auto tracking <strong>{trackingLabel}</strong></span>
-        </div>
+        <TrackingModeMenu mode={tracking?.mode} confirmMode={confirmMode} />
         <TrackingZoomMenu observedZoom={tracking?.zoom} flash={zoomFlash} />
         <button type="button" className="dock-icon" aria-label="Camera and capture settings" aria-haspopup="dialog"
           onClick={() => settingsDialog.current?.showModal()}><Icon name="gear" /></button>

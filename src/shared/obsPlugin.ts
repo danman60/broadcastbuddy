@@ -25,6 +25,46 @@ export interface CameraBatteryStatus {
   charging?: boolean
 }
 
+export const TRACKING_MODE_CHOICES = [
+  { value: 'none', label: 'Off' },
+  { value: 'humanTrackingSingleMode', label: 'Single' },
+  { value: 'humanTrackingGroupMode', label: 'Group' },
+] as const
+
+export type TrackingMode = (typeof TRACKING_MODE_CHOICES)[number]['value']
+export type HumanTrackingMode = Exclude<TrackingMode, 'none'>
+export type CameraTrackingMode = TrackingMode | 'animalTrackingNormal' | 'animalTrackingCloseUp' |
+  'objectTrackingNormal' | 'objectTrackingCloseUp' | 'objectTracking'
+
+export function isTrackingMode(value: unknown): value is TrackingMode {
+  return TRACKING_MODE_CHOICES.some((choice) => choice.value === value)
+}
+
+export function isCameraTrackingMode(value: unknown): value is CameraTrackingMode {
+  return isTrackingMode(value) || value === 'animalTrackingNormal' || value === 'animalTrackingCloseUp' ||
+    value === 'objectTrackingNormal' || value === 'objectTrackingCloseUp' || value === 'objectTracking'
+}
+
+export const TRACKING_SPEED_CHOICES = [
+  { value: 'superLazy', label: 'Super Lazy' },
+  { value: 'lazy', label: 'Lazy' },
+  { value: 'slow', label: 'Slow' },
+  { value: 'fast', label: 'Fast' },
+  { value: 'crazy', label: 'Crazy' },
+  { value: 'customized', label: 'Custom' },
+] as const
+
+export type TrackingSpeedName = (typeof TRACKING_SPEED_CHOICES)[number]['value']
+export type TrackingSpeed = { speed: Exclude<TrackingSpeedName, 'customized'> } |
+  { speed: 'customized'; horizontalSpeed: number; verticalSpeed: number }
+
+export function isTrackingSpeed(value: unknown): value is TrackingSpeed {
+  if (!value || typeof value !== 'object') return false
+  const { speed, horizontalSpeed, verticalSpeed } = value as Record<string, unknown>
+  return TRACKING_SPEED_CHOICES.some((choice) => choice.value === speed) && (speed !== 'customized' ||
+    [horizontalSpeed, verticalSpeed].every((axis) => typeof axis === 'number' && Number.isInteger(axis) && axis >= 0 && axis <= 10))
+}
+
 export const TRACKING_ZOOM_CHOICES = [
   { value: 'normal', label: 'Fixed zoom' },
   { value: 'fullBody', label: 'Full body' },

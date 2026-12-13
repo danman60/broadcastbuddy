@@ -1,4 +1,5 @@
 import type { XboxMotionSpeeds } from './xboxMotion'
+import type { HumanTrackingMode } from './obsPlugin'
 
 // ── Playlist Types ──────────────────────────────────────────────
 
@@ -474,6 +475,7 @@ export interface AppSettings {
   // in cameraDirector.ts). When active but cameraHost is blank, the OBSBOT
   // USB/RNDIS default 192.168.88.10 is used so the operator never types an IP.
   cameraAutoMode?: boolean // master opt-in: auto-frame on trigger fire. Default false.
+  cameraHumanTrackingModes?: Record<string, HumanTrackingMode> // last camera-confirmed human mode by endpoint
   cameraFramingMode?: 'recital' | 'competition' // Director framing floor. Default 'recital'.
   cameraPort?: number // camera HTTP port. Default 80.
   // ── PTZ control panel tuning (all optional; defaults applied in the renderer

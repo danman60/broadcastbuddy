@@ -73,6 +73,12 @@ export function get<K extends keyof AppSettings>(key: K): AppSettings[K] {
   return store.get(key)
 }
 
+export function onCameraEndpointChange(listener: () => void): void {
+  for (const key of ['cameraHost', 'cameraPort', 'cameraHost2', 'cameraPort2'] as const) {
+    store.onDidChange(key, listener)
+  }
+}
+
 export function set<K extends keyof AppSettings>(key: K, val: AppSettings[K]): void {
   logger.info(`Setting ${key}`)
   store.set(key, val)
