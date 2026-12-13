@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
-  PRESET_HOLD_MS, TRACKING_ZOOM_CHOICES, type CameraBatteryStatus, type PresetFeedback, type PresetGesture, type TrackingZoom,
+  PRESET_HOLD_MS, TRACKING_ZOOM_CHOICES, type CameraBatteryStatus, type DockEventAudience, type PresetFeedback, type PresetGesture, type TrackingZoom,
 } from '../shared/obsPlugin'
 import type { StationCaptureStatus } from '../shared/stationCapture'
 import { XBOX_MOTION_LIMITS, type XboxMotionSpeeds } from '../shared/xboxMotion'
@@ -38,6 +38,7 @@ const client: StationCaptureSettingsClient = {
 }
 
 const presets = ['A', 'B', 'X', 'Y'] as const
+const dockTabs = ['camera', 'show', 'event'] as const
 
 const iconPaths = {
   gear: 'M10 2h4l.65 2.3 2.6 1.5 2.3-.55 2 3.5-1.6 1.75v3l1.6 1.75-2 3.5-2.3-.55-2.6 1.5L14 22h-4l-.65-2.3-2.6-1.5-2.3.55-2-3.5 1.6-1.75v-3L2.45 8.75l2-3.5 2.3.55 2.6-1.5Z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0Z',
@@ -135,6 +136,119 @@ function useTrackingStatus() {
     return () => { mounted = false; clearTimeout(timer) }
   }, [])
   return { status, flash }
+}
+
+function EventPanel({ active }: { active: boolean }) {
+  const [eventId, setEventId] = useState<string>()
+  const [eventInput, setEventInput] = useState('')
+  const [streamId, setStreamId] = useState('')
+  const resolvedStream = useRef('')
+  const [streams, setStreams] = useState<DockEventAudience['streams']>([])
+  const [audience, setAudience] = useState<DockEventAudience | null>(null)
+  const [error, setError] = useState('')
+  const [actionError, setActionError] = useState('')
+  const [connectionRevision, setConnectionRevision] = useState(0)
+
+  useEffect(() => {
+    let mounted = true
+    void control<string>('event-audience-config').then((value) => {
+      if (mounted) { setEventId(value); setEventInput(value) }
+    }, (failure: Error) => { if (mounted) setError(failure.message) })
+    return () => { mounted = false }
+  }, [])
+
+  useEffect(() => {
+    if (!active) { setAudience(null); return }
+    if (!eventId) return
+    let mounted = true
+    let timer: ReturnType<typeof setTimeout>
+    async function refresh() {
+      try {
+        const snapshot = await control<DockEventAudience>('event-audience', {
+          eventId, streamId: streamId || resolvedStream.current || undefined,
+        })
+        if (!mounted) return
+        resolvedStream.current = snapshot.selected.id
+        setStreams(snapshot.streams)
+        setAudience(snapshot)
+        setError('')
+      } catch (failure) {
+        if (!mounted) return
+        setAudience(null)
+        setError((failure as Error).message)
+      } finally {
+        if (mounted) timer = setTimeout(() => void refresh(), 5_000)
+      }
+    }
+    void refresh()
+    return () => { mounted = false; clearTimeout(timer) }
+  }, [active, connectionRevision, eventId, streamId])
+
+  const current = audience && (!streamId || audience.selected.id === streamId) ? audience : null
+  const live = current?.cloudflare.live
+  const liveViewers = current?.cloudflare.viewers ?? null
+  return (
+    <section className="dock-section dock-event" aria-label="Event monitor">
+      {streams.length > 0 && <label className="dock-event-choice">Show
+        <select value={streamId || resolvedStream.current || streams[0].id} onChange={(event) => {
+          setActionError('')
+          setError('')
+          setAudience(null)
+          setStreamId(event.target.value)
+        }}>
+          {streams.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
+        </select>
+      </label>}
+      {error && <p className="dock-notice" role="status">{error}</p>}
+      {!current && !error && eventId && <p className="dock-notice" role="status">Checking the selected show…</p>}
+      {current && <>
+        <div className="dock-row dock-event-viewers">
+          <strong>{liveViewers !== null ? `${liveViewers} live ${liveViewers === 1 ? 'viewer' : 'viewers'}`
+            : live === false ? 'Waiting for live feed' : 'Live viewer count unavailable'}</strong>
+          <span data-live={live === true}>{live === true ? 'Live' : live === false ? 'Off air' : 'Status unavailable'}</span>
+        </div>
+        <p className="dock-event-caption">Cloudflare Stream</p>
+        <div className="dock-row">
+          <h2>Viewer chat</h2>
+          {current.selected.watchSlug && <button type="button" className="dock-text" onClick={() => {
+            setActionError('')
+            void control('event-audience-watch', { eventId, streamId: current.selected.id }).catch((failure: Error) => setActionError(failure.message))
+          }}>Open watch page</button>}
+        </div>
+        {!current.selected.chatEnabled ? <p className="dock-event-caption">Chat is off for this show.</p>
+          : current.messages.length === 0 ? <p className="dock-event-caption">No messages yet.</p>
+            : <ol className="dock-event-messages" aria-label="Recent viewer messages">
+              {[...current.messages].reverse().map(({ id, author, text, createdAt }) => (
+                <li key={id}><strong>{author}</strong><time dateTime={createdAt}>
+                  {new Date(createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+                </time><p>{text}</p></li>
+              ))}
+            </ol>}
+      </>}
+      {actionError && <p className="dock-notice" role="status">{actionError}</p>}
+      <details className="dock-event-config" open={eventId === '' || undefined}>
+        <summary>Event connection</summary>
+        <form onSubmit={(event) => {
+          event.preventDefault()
+          setActionError('')
+          void control<string>('event-audience-config', { eventId: eventInput }).then((value) => {
+            resolvedStream.current = ''
+            setAudience(null)
+            setStreams([])
+            setStreamId('')
+            setError('')
+            setEventId(value)
+            setConnectionRevision((revision) => revision + 1)
+          }, (failure: Error) => setActionError(failure.message))
+        }}>
+          <label className="dock-event-choice">CommandCentered event ID
+            <input value={eventInput} onChange={(event) => setEventInput(event.target.value)} required />
+          </label>
+          <button type="submit" className="dock-key">Use event</button>
+        </form>
+      </details>
+    </section>
+  )
 }
 
 type DockPresetPress = {
@@ -373,12 +487,13 @@ function ObsPlugin() {
   const [busy, setBusy] = useState(false)
   const [inverted, setInverted] = useState<boolean | null>(null)
   const [savingInvert, setSavingInvert] = useState(false)
-  const [showControls, setShowControls] = useState(false)
+  const [activeTab, setActiveTab] = useState<(typeof dockTabs)[number]>('camera')
   const [showAlerts, setShowAlerts] = useState(0)
   const [morePresets, setMorePresets] = useState(false)
   const showFrame = useRef<HTMLIFrameElement>(null)
   const cameraTab = useRef<HTMLButtonElement>(null)
   const showTab = useRef<HTMLButtonElement>(null)
+  const eventTab = useRef<HTMLButtonElement>(null)
   const settingsDialog = useRef<HTMLDialogElement>(null)
   const guideDialog = useRef<HTMLDialogElement>(null)
   const { status: tracking, flash: zoomFlash } = useTrackingStatus()
@@ -430,10 +545,12 @@ function ObsPlugin() {
   function moveTabs(event: KeyboardEvent<HTMLDivElement>): void {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
     event.preventDefault()
-    const next = event.key === 'Home' ? false : event.key === 'End' ? true : !showControls
-    setShowControls(next)
-    const tab = next ? showTab : cameraTab
-    tab.current?.focus()
+    const index = dockTabs.indexOf(activeTab)
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? dockTabs.length - 1
+      : (index + (event.key === 'ArrowLeft' ? dockTabs.length - 1 : 1)) % dockTabs.length
+    setActiveTab(dockTabs[next])
+    const tabs = [cameraTab, showTab, eventTab]
+    tabs[next].current?.focus()
   }
 
   function presetButton(preset: number, button?: typeof presets[number]) {
@@ -492,21 +609,26 @@ function ObsPlugin() {
           onClick={() => settingsDialog.current?.showModal()}><Icon name="gear" /></button>
       </header>
       <div className="dock-tabs" role="tablist" aria-label="BroadcastBuddy" onKeyDown={moveTabs}>
-        <button type="button" id="camera-tab" ref={cameraTab} role="tab" aria-selected={!showControls}
-          aria-controls="camera-panel" tabIndex={showControls ? -1 : 0} onClick={() => setShowControls(false)}>
-          <Icon name="camera" />Camera &amp; photos
+        <button type="button" id="camera-tab" ref={cameraTab} role="tab" aria-selected={activeTab === 'camera'}
+          aria-controls="camera-panel" tabIndex={activeTab === 'camera' ? 0 : -1} onClick={() => setActiveTab('camera')}>
+          <Icon name="camera" />Camera
         </button>
-        <button type="button" id="show-tab" ref={showTab} role="tab" aria-selected={showControls}
-          aria-controls="show-panel" tabIndex={showControls ? 0 : -1} onClick={() => setShowControls(true)}>
-          <Icon name="sliders" />Show controls
+        <button type="button" id="show-tab" ref={showTab} role="tab" aria-selected={activeTab === 'show'}
+          aria-controls="show-panel" tabIndex={activeTab === 'show' ? 0 : -1} onClick={() => setActiveTab('show')}>
+          <Icon name="sliders" />Show
           {showAlerts > 0 && <span className="dock-alert" aria-label={showAlerts === 1 ? '1 alert' : showAlerts + ' alerts'}>{showAlerts}</span>}
         </button>
+        <button type="button" id="event-tab" ref={eventTab} role="tab" aria-selected={activeTab === 'event'}
+          aria-controls="event-panel" tabIndex={activeTab === 'event' ? 0 : -1} onClick={() => setActiveTab('event')}>Event</button>
       </div>
       <CaptureSummary status={status} error={statusError} />
-      <div id="show-panel" className="dock-show-panel" role="tabpanel" aria-labelledby="show-tab" hidden={!showControls}>
+      <div id="show-panel" className="dock-show-panel" role="tabpanel" aria-labelledby="show-tab" hidden={activeTab !== 'show'}>
         <iframe ref={showFrame} src="/show-controls" title="BroadcastBuddy show controls" />
       </div>
-      <div id="camera-panel" role="tabpanel" aria-labelledby="camera-tab" hidden={showControls}>
+      <div id="event-panel" role="tabpanel" aria-labelledby="event-tab" hidden={activeTab !== 'event'}>
+        <EventPanel active={activeTab === 'event'} />
+      </div>
+      <div id="camera-panel" role="tabpanel" aria-labelledby="camera-tab" hidden={activeTab !== 'camera'}>
         <section className="dock-section" aria-label="Camera controls">
           <div className="dock-buttons">
             <button type="button" className="dock-key" disabled={busy}

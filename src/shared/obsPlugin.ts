@@ -9,6 +9,15 @@ export interface PresetFeedback {
   at: number
 }
 
+export interface DockEventAudience {
+  eventId: string
+  streams: { id: string; title: string; scheduledStart: string | null }[]
+  selected: { id: string; status: string; chatEnabled: boolean; watchSlug: string | null }
+  cloudflare: { live: boolean | null; viewers: number | null }
+  checkedAt: string
+  messages: { id: string; author: string; text: string; createdAt: string }[]
+}
+
 export interface CameraBatteryStatus {
   percent: number
   temperatureC?: number

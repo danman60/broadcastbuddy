@@ -440,6 +440,7 @@ export interface AppSettings {
     apiKey: string
     tenantId: string
   }
+  dockAudienceEventId?: string
   r2Config?: {
     endpoint: string
     accessKeyId: string

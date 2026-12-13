@@ -21,6 +21,7 @@ import * as obs from './services/obsConnection'
 import * as settings from './services/settings'
 import { buildDockHTML } from './services/dockPage'
 import { cancelDockPresetHold, dockPresetGesture, getDockPresetFeedback } from './services/dockPresets'
+import { dockAudienceEvent, openDockAudienceWatch, readDockAudience } from './services/dockAudience'
 
 const log = createLogger('obsPluginDock')
 const inputName = 'BroadcastBuddy Tail 2'
@@ -238,12 +239,16 @@ export function startObsPluginDock(session: ObsPluginSession, showCompanion: () 
   })
 
   dock.post('/control/:action', express.json({ limit: '8kb' }), async (req, res) => {
-    if (!valid(req.get('Authorization')?.slice(7))) { res.sendStatus(401); return }
+    const bearer = /^Bearer ([a-f0-9]{64})$/i.exec(req.get('Authorization') ?? '')?.[1]
+    if (!valid(bearer)) { res.sendStatus(401); return }
     try {
-      const { config, id, frame, preset, gesture, host, inverted, speeds, zoom } = req.body ?? {}
+      const { config, id, frame, preset, gesture, host, inverted, speeds, zoom, eventId, streamId } = req.body ?? {}
       let result: unknown = null
       switch (req.params.action) {
         case 'status': result = { config: settings.get('stationCapture'), status: getStationCaptureStatus() }; break
+        case 'event-audience': result = await readDockAudience(eventId, streamId); break
+        case 'event-audience-config': result = dockAudienceEvent(eventId); break
+        case 'event-audience-watch': await openDockAudienceWatch(eventId, streamId); break
         case 'camera-battery': result = await readTail2Battery(); break
         case 'tracking-status': {
           const [tracking, zoom] = await Promise.all([cameraTrackingState(), cameraTrackingZoom().catch(() => null)])

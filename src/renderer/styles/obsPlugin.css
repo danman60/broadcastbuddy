@@ -114,7 +114,7 @@
 
 .dock-tabs {
   display: grid;
-  grid-template-columns: 1.1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   border-bottom: 1px solid var(--edge);
   padding: 0 var(--pad);
   gap: 8px;
@@ -150,6 +150,31 @@
 
 .dock-show-panel { position: relative; flex: 1; min-height: 260px; margin-top: 5px; }
 .dock-show-panel iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+
+.dock-event { padding-top: 9px; }
+.dock-event-choice { display: grid; gap: 3px; color: var(--text-secondary); font-size: 12px; }
+.dock-event-choice :is(input, select) {
+  min-width: 0;
+  width: 100%;
+  min-height: 34px;
+  padding: 5px 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg-input);
+  color: var(--text-primary);
+  font: inherit;
+}
+.dock-event-viewers { min-height: 30px; margin-top: 7px; }
+.dock-event-viewers span { color: var(--text-secondary); text-transform: capitalize; }
+.dock-event-viewers [data-live="true"] { color: var(--accent); }
+.dock-event-caption { color: var(--text-secondary); font-size: 12px; }
+.dock-event-messages { display: grid; gap: 6px; max-height: 240px; overflow-y: auto; list-style: none; margin: 0; padding: 0; }
+.dock-event-messages li { min-width: 0; padding: 5px 7px; border-radius: 6px; background: #202326; overflow-wrap: anywhere; }
+.dock-event-messages time { margin-left: 6px; color: var(--text-secondary); font-size: 11px; }
+.dock-event-messages p { white-space: pre-wrap; }
+.dock-event-config { margin-top: 8px; border-top: 1px solid var(--edge); }
+.dock-event-config summary { padding-block: 8px; color: var(--text-secondary); cursor: pointer; }
+.dock-event-config form { display: grid; gap: 6px; }
 
 /* Feed connectivity and photo capture are independent. Keep warning text unobscured. */
 .dock-status {
@@ -446,6 +471,7 @@
 
 @media (max-width: 280px) {
   .dock-tracking-status svg, .dock-buttons svg { display: none; }
+  .dock-event-choice select { font-size: 11px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
