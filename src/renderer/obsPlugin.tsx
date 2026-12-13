@@ -5,6 +5,8 @@ import {
 } from '../shared/obsPlugin'
 import type { StationCaptureStatus } from '../shared/stationCapture'
 import { XBOX_MOTION_LIMITS, type XboxMotionSpeeds } from '../shared/xboxMotion'
+import type { Tail2Image, Tail2ImageChange } from '../shared/tail2Image'
+import { DockImageControls } from './components/DockImageControls'
 import {
   photoCaptureLabel, StationCaptureSettingsFields, useStationCapture, type StationCaptureSettingsClient,
 } from './components/StationCapturePanel'
@@ -30,6 +32,8 @@ async function control<T>(action: string, params: object = {}): Promise<T> {
   if (!response.ok) throw new Error(body.error ?? 'The companion could not complete this action.')
   return body.result
 }
+
+const requestCameraImage = (image?: Tail2ImageChange) => control<Tail2Image>('camera-image', { image })
 
 const client: StationCaptureSettingsClient = {
   stationStatus: () => control('status'),
@@ -96,14 +100,15 @@ function CaptureSummary({ status, error }: { status: StationCaptureStatus | null
   )
 }
 
-function DockDialog({ id, title, dialog, children }: {
+function DockDialog({ id, title, dialog, children, onClose }: {
   id: string
   title: string
   dialog: RefObject<HTMLDialogElement>
   children: ReactNode
+  onClose?: () => void
 }) {
   return (
-    <dialog id={id} ref={dialog} aria-labelledby={id + '-title'}>
+    <dialog id={id} ref={dialog} aria-labelledby={id + '-title'} onClose={onClose}>
       <div className="dock-row dock-dialog-title">
         <h2 id={id + '-title'}>{title}</h2>
         <button type="button" className="dock-icon" aria-label="Close" onClick={() => dialog.current?.close()}>
@@ -495,6 +500,8 @@ function ObsPlugin() {
   const showTab = useRef<HTMLButtonElement>(null)
   const eventTab = useRef<HTMLButtonElement>(null)
   const settingsDialog = useRef<HTMLDialogElement>(null)
+  const imageDialog = useRef<HTMLDialogElement>(null)
+  const [imageOpen, setImageOpen] = useState(false)
   const guideDialog = useRef<HTMLDialogElement>(null)
   const { status: tracking, flash: zoomFlash } = useTrackingStatus()
   const presetHold = useDockPresets()
@@ -630,13 +637,17 @@ function ObsPlugin() {
       </div>
       <div id="camera-panel" role="tabpanel" aria-labelledby="camera-tab" hidden={activeTab !== 'camera'}>
         <section className="dock-section" aria-label="Camera controls">
-          <div className="dock-buttons">
+          <div className="dock-buttons dock-camera-actions">
             <button type="button" className="dock-key" disabled={busy}
               onClick={() => void act(() => control('camera-home'), 'Home requested.')}><Icon name="home" />Home</button>
             <button type="button" className="dock-key" disabled={busy}
               onClick={() => void act(() => control('tracking-on'), 'Auto tracking is on.')}><Icon name="track" />Track</button>
             <button type="button" className="dock-key" disabled={busy}
               onClick={() => void act(() => control('tracking-off'), 'Auto tracking is off.')}><Icon name="stop" />Stop tracking</button>
+            <button type="button" className="dock-key" aria-haspopup="dialog" onClick={() => {
+              setImageOpen(true)
+              imageDialog.current?.showModal()
+            }}><Icon name="sliders" />Image</button>
           </div>
           <div className="dock-row dock-presets-heading">
             <h2>Presets</h2>
@@ -669,6 +680,9 @@ function ObsPlugin() {
 
       <DockDialog id="dock-controller-guide" title="Controller guide" dialog={guideDialog}>
         <XboxControllerGuide />
+      </DockDialog>
+      <DockDialog id="dock-camera-image" title="Image" dialog={imageDialog} onClose={() => setImageOpen(false)}>
+        {imageOpen && <DockImageControls request={requestCameraImage} />}
       </DockDialog>
       <DockDialog id="dock-camera-settings" title="Camera & capture" dialog={settingsDialog}>
         <form className="dock-settings-form" onSubmit={(event) => {

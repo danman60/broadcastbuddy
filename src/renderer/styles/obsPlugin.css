@@ -373,6 +373,12 @@
 .dock-settings-form { display: grid; gap: 8px; margin-bottom: 16px; }
 .dock-settings-capture { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
 .dock-settings-capture fieldset > button { justify-self: stretch; }
+.dock-image-controls fieldset { display: grid; gap: 6px; min-width: 0; margin: 0 0 10px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; }
+.dock-image-controls legend { padding-inline: 4px; color: var(--text-primary); font-weight: 600; }
+.dock-image-controls .dock-image-field { display: grid; grid-template-columns: minmax(0, 1fr) minmax(90px, .95fr); align-items: center; gap: 6px; font-size: 12px; }
+.dock-image-field :is(input, select) { width: 100%; min-width: 0; min-height: 32px; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg-input); color: var(--text-primary); font: inherit; }
+.dock-image-number { display: flex; gap: 4px; }
+.dock-image-number button { flex: none; padding: 0 5px; }
 .obs-dock dialog label { margin: 0; color: #cbd1d5; font-size: 14px; }
 .obs-dock dialog input { font-size: 14px; min-width: 0; accent-color: var(--accent); }
 .obs-dock dialog input[type="checkbox"] { flex: none; width: 17px; height: 17px; }
@@ -463,6 +469,7 @@
 
 @media (max-width: 337px) {
   .obs-dock { --pad: 9px; }
+  .dock-camera-actions svg { display: none; }
   .dock-tabs svg { display: none; }
   .dock-buttons .dock-key { gap: 4px; }
   .obs-controller-guide dl { grid-template-columns: 1fr; gap: 3px; }

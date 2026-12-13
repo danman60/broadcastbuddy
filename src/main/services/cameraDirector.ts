@@ -259,7 +259,7 @@ export async function readTail2Battery(): Promise<CameraBatteryStatus | null> {
   }
 }
 
-function programCameraSdkUrl(path: string): string | null {
+export function programCameraSdkUrl(path: string): string | null {
   const configured = settings.getAll()
   const host = resolveProgramCameraHost(configured)
   if (!host || !/^[a-z0-9][a-z0-9.-]{0,252}$/i.test(host)) return null
