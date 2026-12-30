@@ -40,3 +40,12 @@ sometimes and have live video up on the screen and need the recording that I mak
   fade at two deliberate record-camera switches. Controller, F2, per-camera files and card commands against fixtures.
   Evidence: /mnt/sata/bulk/BroadcastBuddy/2026-12-31-magic-show/proof/. Projector reopens after a normal OBS restart (test OBS). Display loss: still open, do on DART.
 - Multiview lists the newest scene first; setup now creates REC Cam 3, 2, 1 and drops the empty default scene (tiles read 1, 2, 3, checked on test OBS).
+
+## DART, Wed Dec 30 (3:00-4:20 PM)
+- Backup: C:\Users\User\bb-backup-2026-12-30 (OBS settings, BroadcastBuddy settings, plugin, standalone); counts matched.
+- Build d9c0393 from a clean copy on FIRMAMENT; asar + unpacked swapped into the OBS plugin companion and the standalone.
+- New profile and scene collection "Magic Show" (no stream service); 7 Attitudes untouched. Setup script run with paced / udp 29802 / 29803.
+- Cameras 2/3 proven on DART with stand-ins (picture, per-camera file, card on/off); 64 s recording, 0 skipped frames, CPU 26% (camera 1 4K not in that figure).
+- Found: DART was on the lock screen; second display was off (set back to Extend); no Ethernet port (G14); PsExec-launched OBS kills the companion's GPU
+  (launch through a desktop-session scheduled task instead).
+- Open: real cameras, tablet tap, HDMI display order (projectors are saved by monitor number), board audio, delete of Dec 13 files, on-site sheet update.

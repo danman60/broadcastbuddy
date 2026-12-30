@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Magic show on-site sheet, Dec 31</title>
+<style>
+  body { margin: 0; background: #fff; color: #111; font: 17px/1.4 system-ui, sans-serif; }
+  main { max-width: 560px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 24px; margin: 0; }
+  h2 { font-size: 19px; margin: 22px 0 6px; padding-bottom: 4px; border-bottom: 2px solid #111; }
+  p { margin: 6px 0; }
+  ol, ul { margin: 6px 0; padding-left: 22px; }
+  li { margin: 5px 0; }
+  .warn { border: 2px solid #9a1020; padding: 8px 10px; margin: 10px 0; }
+  .warn b { color: #9a1020; }
+  dl { margin: 6px 0; }
+  dt { font-weight: 700; margin-top: 8px; }
+  dd { margin: 0; }
+  .draft { color: #555; font-size: 15px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Magic show, Thu Dec 31</h1>
+<p>Sanderson. Load-in 5:00, doors 8:30, set 9:15.</p>
+<p class="draft">Draft of Wed 4:15 PM. Real cameras, tablet, HDMI screen and board sound are not tested yet.</p>
+
+<h2>Pack before 4:05</h2>
+<ul>
+  <li>DART and its power brick. Router and its power.</li>
+  <li>2 Tail 2 cameras, SD card in each, power.</li>
+  <li>USB cable for camera 1. Network cables for cameras 2 and 3; camera 2's must reach the side of the stage.</li>
+  <li>USB-to-Ethernet adapter for DART if you have one (DART has no cable port).</li>
+  <li>Long HDMI. Board sound box and XLR. Tablet and charger. Controller.</li>
+</ul>
+
+<h2>Plug in, in this order</h2>
+<ol>
+  <li>Router on.</li>
+  <li>Camera 1 (back of house, zoom): USB to DART.</li>
+  <li>Camera 2 (side of stage): network cable to router.</li>
+  <li>DART onto the same router, power plugged in, lid open.</li>
+  <li>HDMI to the stage screen <b>before opening OBS</b>. Press Windows+P, choose <b>Extend</b>.</li>
+  <li>Board sound box to DART.</li>
+  <li>Open OBS. A "Plugin Errors" box is normal: press Dismiss.</li>
+  <li>Tablet on the same router.</li>
+</ol>
+
+<h2>Check before doors</h2>
+<ul>
+  <li>OBS title says <b>Magic Show</b>.</li>
+  <li>Cameras 1 and 2 show a picture.</li>
+  <li>Stage screen shows the animation.</li>
+  <li>Sound meter moves when someone talks into a house mic.</li>
+  <li>Record 10 seconds, stop, play it back.</li>
+</ul>
+
+<h2>The one button</h2>
+<p>In the BroadcastBuddy panel in OBS, the big words say what the audience sees. Press <b>Show live camera</b> or <b>Show animation</b>. Same thing: <b>F2</b>, or <b>View</b> on the controller.</p>
+<p><b>Screen 1 2 3</b> = camera the audience gets.<br><b>Record 1 2 3</b> = camera that is recorded.</p>
+<div class="warn"><b>Tapping a camera on the tablet changes the recording, not the stage screen.</b></div>
+
+<h2>Controller</h2>
+<ul>
+  <li>D-pad left, up, right: drive camera 1, 2, 3.</li>
+  <li>D-pad down: put that camera on the stage screen.</li>
+  <li>Sticks pan and tilt, right stick up/down zooms. A B X Y presets. Start auto.</li>
+  <li>Logitech pad: back switch on X, Mode light off.</li>
+</ul>
+
+<h2>Christian's camera (camera 3)</h2>
+<ol>
+  <li>Network cable to your router, power on.</li>
+  <li>In the BroadcastBuddy panel press the gear, then <b>Find camera 3</b>.</li>
+  <li>It should name an address. Cameras 1 and 2 are not touched.</li>
+</ol>
+<p>Found but no picture: turn its RTSP stream on in the OBSBOT app. Never connects: run the show on 1 and 2, and do not press 3.</p>
+
+<h2>Recording</h2>
+<p>Press <b>Start Recording</b> in OBS at 9:00, stop after the set. It saves the mix, each camera on its own, and tells each camera to record to its card.</p>
+<div class="warn"><b>Room for about 1.5 hours</b> until the Dec 13 files are cleared off DART. Do not start at soundcheck.</div>
+
+<h2>If something drops</h2>
+<dl>
+  <dt>A camera</dt>
+  <dd>Press another Screen and Record number. It reconnects on its own; check its cable and power.</dd>
+  <dt>Stage screen</dt>
+  <dd>Replug HDMI. If the panel says "The stage screen is not open", press the new screen's button. Not VDD, not DISPLAY1.</dd>
+  <dt>Wrong picture on the stage screen (a grid of cameras)</dt>
+  <dd>Click it, press Esc, then open the stage screen from the panel.</dd>
+  <dt>OBS closes</dt>
+  <dd>Open it again, then press Start Recording again.</dd>
+</dl>
+</main>
+</body>
+</html>

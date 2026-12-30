@@ -3,8 +3,8 @@
 ## 2026-12-30 — Magic show Dec 31 (Sanderson, set 9:15 PM ET)
 
 Stage screen / clean recording, three Tail 2 cameras, pad and F2 built and proven on FIRMAMENT OBS with stand-ins.
-Next: DART install (backup first, new OBS profile + scene collection), real cameras, tablet tap test, projector after HDMI
-drop and OBS restart, on-site sheet. Plan: `docs/plans/2026-12-30-magic-show.md`. Open: delete DART's Dec 13 4K originals
+DART installed and set up 2026-12-30 (backup `C:\\Users\\User\\bb-backup-2026-12-30`). Next: real cameras, tablet tap, HDMI display
+order, board audio, sheet update (`docs/2026-12-31-onsite-sheet.html`). Plan: `docs/plans/2026-12-30-magic-show.md`. Open: delete DART's Dec 13 4K originals
 (188 GB) needs Daniel's OK; 119 GB free on 2026-12-30.
 
 ## 2026-12-15 — 7 Attitudes festive logo
