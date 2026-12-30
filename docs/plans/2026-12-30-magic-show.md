@@ -49,3 +49,12 @@ sometimes and have live video up on the screen and need the recording that I mak
 - Found: DART was on the lock screen; second display was off (set back to Extend); no Ethernet port (G14); PsExec-launched OBS kills the companion's GPU
   (launch through a desktop-session scheduled task instead).
 - Open: real cameras, tablet tap, HDMI display order (projectors are saved by monitor number), board audio, delete of Dec 13 files, on-site sheet update.
+
+## Tablet tap-to-switch, Wed Dec 30 (5:55-6:15 PM)
+- Past failures (2026-10-30): firewall on a Public network, tablet pointed at an old DART address, decoder jam joining mid-stream.
+- Checked on DART from SPY over the same LAN: discovery (UDP 5002) answers with 192.168.18.67; taps (UDP 5001) have an allow rule for any profile.
+- Found: TCP 19081 / 8766 were blocked for the plugin companion (old rule covers the Program Files path only). Added rule
+  "BroadcastBuddy OBS companion (tablet, local network)": TCP 19081,8766, LocalSubnet. Retest: open.
+- Tablet (Fire KFTRWI) last reported app 0.4.1 (8) on 2026-11-01; the mid-stream keyframe wait is in since version code 4.
+- Cast sends no picture packets while DART is locked (server up, no errors). Tap and picture still UNVERIFIED.
+- Known: the first discovery request from a new tablet address gets no reply (cast restarts and closes the socket); the next one does.

@@ -6,6 +6,7 @@ Stage screen / clean recording, three Tail 2 cameras, pad and F2 built and prove
 DART installed and set up 2026-12-30 (backup `C:\\Users\\User\\bb-backup-2026-12-30`). Next: real cameras, tablet tap, HDMI display
 order, board audio, sheet update (`docs/2026-12-31-onsite-sheet.html`). Plan: `docs/plans/2026-12-30-magic-show.md`. Open: delete DART's Dec 13 4K originals
 (188 GB) needs Daniel's OK; 119 GB free on 2026-12-30.
+- Wed 6:15 PM: tablet path checked from the LAN; added DART firewall rule (TCP 19081/8766, LocalSubnet); tap + picture unverified until DART is unlocked and the tablet connects.
 
 ## 2026-12-15 — 7 Attitudes festive logo
 
@@ -664,3 +665,8 @@ PASSING — app tsc + electron-vite + deck rollup all green at 9ca5b85.
 - DONE: DART is back on Tailscale and answering SSH at 10:51 AM ET. I ran two read-only checks.
 - IN PROGRESS: Nothing running.
 - NEEDS YOU: 1. Confirm the OBS profile reads `DanceRecitalBB`. 2. Tell me whether you want the preset-hold update tried before the show.
+
+## Arrival brief — 2026-12-30 16:36 ET — BroadcastBuddy-1
+- DONE: Installed on DART with sound on two tracks, sheet in Shots, plus a tool that lowers cameras 2 and 3's network stream (tested on a stand-in, not a real camera).
+- IN PROGRESS: Dec 13 copy, 30 of 202 GB at 4:36 PM, finishing about 11:30 PM. Watching DART for unlock or plug-ins.
+- NEEDS YOU: 1. Unlock DART, powered, lid open. 2. Plug in HDMI TV, cameras, sound box; tablet nearby. 3. Delete Dec 13 files, yes/no. 4. Sound box name; USB-Ethernet adapter?
