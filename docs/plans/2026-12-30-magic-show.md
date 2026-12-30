@@ -38,4 +38,5 @@ sometimes and have live video up on the screen and need the recording that I mak
 - Full-screen projector cannot be captured with GDI on FIRMAMENT (returns white); Desktop Duplication on adapter 1 works.
 - Proofs (FIRMAMENT OBS 33.0.3, stand-in cameras): 5 min 25 s / 10 flips twice; every recorded frame a camera except the
   fade at two deliberate record-camera switches. Controller, F2, per-camera files and card commands against fixtures.
-  Evidence: /mnt/sata/bulk/BroadcastBuddy/2026-12-31-magic-show/proof/. Projector after display loss / OBS restart: still open, do on DART.
+  Evidence: /mnt/sata/bulk/BroadcastBuddy/2026-12-31-magic-show/proof/. Projector reopens after a normal OBS restart (test OBS). Display loss: still open, do on DART.
+- Multiview lists the newest scene first; setup now creates REC Cam 3, 2, 1 and drops the empty default scene (tiles read 1, 2, 3, checked on test OBS).

@@ -71,7 +71,8 @@ async function main() {
   const cameras = [1, 2, 3].filter((n) => args[`cam${n}`])
   // A second run (adding a camera mid-setup) must not change what the screen or the recording is showing.
   const fresh = !(await sceneNames()).includes('SCREEN')
-  for (const name of ['SCREEN', ...cameras.map((n) => `REC Cam ${n}`)]) {
+  // Multiview lists the newest scene first, so create 3, 2, 1 to get tiles 1, 2, 3 on the tablet.
+  for (const name of ['SCREEN', ...cameras.map((n) => `REC Cam ${n}`).reverse()]) {
     if (!(await sceneNames()).includes(name)) await request('CreateScene', { sceneName: name })
   }
 
@@ -129,6 +130,8 @@ async function main() {
   if (fresh && cameras.length) await request('SetCurrentProgramScene', { sceneName: `REC Cam ${cameras[0]}` })
   // Out of the multiview: a tap on the tablet must never put the stage screen into the recording.
   await request('SetSourcePrivateSettings', { sourceName: 'SCREEN', sourceSettings: { show_in_multiview: false } })
+  // A new collection starts with an empty "Scene", which would take a tablet tile.
+  if ((await sceneNames()).includes('Scene') && !(await items('Scene')).length) await request('RemoveScene', { sceneName: 'Scene' })
   console.log(`Scenes: ${(await sceneNames()).join(', ')}`)
   obs.close()
 }
