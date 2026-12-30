@@ -41,7 +41,7 @@ export interface DesiredState {
 }
 
 /** Which physical PTZ a per-camera command targets. */
-export type CameraId = 1 | 2
+export type CameraId = 1 | 2 | 3
 
 const DEFAULT_RATE_HZ = 10
 
@@ -59,9 +59,10 @@ let lastSentZooming = false
 const desiredFor: Record<CameraId, DesiredState> = {
   1: { yaw: 0, pitch: 0, zoom: null },
   2: { yaw: 0, pitch: 0, zoom: null },
+  3: { yaw: 0, pitch: 0, zoom: null },
 }
-const lastSentMovingFor: Record<CameraId, boolean> = { 1: false, 2: false }
-const lastSentZoomingFor: Record<CameraId, boolean> = { 1: false, 2: false }
+const lastSentMovingFor: Record<CameraId, boolean> = { 1: false, 2: false, 3: false }
+const lastSentZoomingFor: Record<CameraId, boolean> = { 1: false, 2: false, 3: false }
 
 let timer: ReturnType<typeof setInterval> | null = null
 let rateHz = DEFAULT_RATE_HZ
@@ -124,8 +125,10 @@ function tick(): void {
   flushZoom()
   flushGimbalFor(1)
   flushGimbalFor(2)
+  flushGimbalFor(3)
   flushZoomFor(1)
   flushZoomFor(2)
+  flushZoomFor(3)
 }
 
 /** Set the desired gimbal velocity (signed, already scaled by the sender). */
@@ -169,7 +172,7 @@ export function stopAllNow(): void {
     lastSentZooming = false
   }
   // Clear + stop BOTH per-camera states (gamepad-driven cam 1 + cam 2).
-  for (const cam of [1, 2] as CameraId[]) {
+  for (const cam of [1, 2, 3] as CameraId[]) {
     const d = desiredFor[cam]
     d.yaw = 0
     d.pitch = 0

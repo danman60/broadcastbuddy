@@ -1,5 +1,5 @@
 import { PRESET_HOLD_MS, type PresetFeedback } from '../../shared/obsPlugin'
-import { recallCameraPresetFor, saveProgramCameraPreset } from './cameraDirector'
+import { getActiveCameraId, recallCameraPresetFor, saveSelectedCameraPreset } from './cameraDirector'
 
 type PresetInput = 'dock' | 'gamepad'
 let state: (PresetFeedback & { input: PresetInput }) | null = null
@@ -31,13 +31,13 @@ export async function dockPresetGesture(input: PresetInput, preset: unknown, ges
       return
     case 'recall':
       state = null
-      recallCameraPresetFor(1, preset)
+      recallCameraPresetFor(getActiveCameraId(), preset)
       return
     case 'save':
       if (!ownHold || !feedback || Date.now() - feedback.at < PRESET_HOLD_MS) return
       state = { preset, input, phase: 'saving', at: Date.now() }
       try {
-        await saveProgramCameraPreset(preset)
+        await saveSelectedCameraPreset(preset)
         state = { preset, input, phase: 'saved', at: Date.now() }
       } catch {
         state = { preset, input, phase: 'failed', at: Date.now() }

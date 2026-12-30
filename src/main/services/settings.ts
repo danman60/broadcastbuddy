@@ -52,6 +52,8 @@ const store = new Store<AppSettings>({
     // selects which PTZ the manual/Xbox/deck controls drive (1 = program/auto cam).
     cameraHost2: '',
     cameraPort2: 80,
+    cameraHost3: '',
+    cameraPort3: 80,
     activeCameraId: 1,
     // Voice-driven PTZ director — dormant until voiceEnabled + a camera host is set.
     voiceEnabled: false,
@@ -73,8 +75,12 @@ export function get<K extends keyof AppSettings>(key: K): AppSettings[K] {
   return store.get(key)
 }
 
+export function onActiveCameraChange(listener: (camera: unknown) => void): void {
+  store.onDidChange('activeCameraId', listener)
+}
+
 export function onCameraEndpointChange(listener: () => void): void {
-  for (const key of ['cameraHost', 'cameraPort', 'cameraHost2', 'cameraPort2'] as const) {
+  for (const key of ['cameraHost', 'cameraPort', 'cameraHost2', 'cameraPort2', 'cameraHost3', 'cameraPort3'] as const) {
     store.onDidChange(key, listener)
   }
 }

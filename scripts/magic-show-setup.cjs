@@ -1,0 +1,136 @@
+#!/usr/bin/env node
+// Builds the SCREEN and REC Cam scenes in an OBS that is already open. Safe to run again.
+//   node scripts/magic-show-setup.cjs --url ws://HOST:PORT --password-file F --animation <path on the OBS machine>
+//        [--cam1 paced|<file|url>|source:Existing source name] [--cam2 ...] [--cam3 ...]
+// Show station: --cam1 paced --cam2 udp://127.0.0.1:29802 --cam3 udp://127.0.0.1:29803
+const fs = require('node:fs')
+const { createHash } = require('node:crypto')
+
+const args = {}
+for (let i = 2; i < process.argv.length; i += 2) args[process.argv[i].replace(/^--/, '')] = process.argv[i + 1]
+if (!args.url || !args.animation) {
+  console.error('Usage: --url ws://HOST:PORT --password-file F --animation PATH [--cam1 X] [--cam2 X] [--cam3 X]')
+  process.exit(2)
+}
+const password = args['password-file'] ? fs.readFileSync(args['password-file'], 'utf8').trim() : ''
+const hash = (value) => createHash('sha256').update(value).digest('base64')
+
+function connect() {
+  return new Promise((resolve, reject) => {
+    const socket = new WebSocket(args.url)
+    const pending = new Map()
+    let next = 0
+    socket.onerror = () => reject(new Error(`Cannot reach OBS at ${args.url}`))
+    socket.onmessage = ({ data }) => {
+      const { op, d } = JSON.parse(data)
+      if (op === 0) {
+        const a = d.authentication
+        socket.send(JSON.stringify({ op: 1, d: { rpcVersion: 1, eventSubscriptions: 0,
+          authentication: a ? hash(hash(password + a.salt) + a.challenge) : undefined } }))
+      }
+      if (op === 2) {
+        resolve({
+          close: () => socket.close(),
+          request: (requestType, requestData) => new Promise((done, fail) => {
+            const requestId = String(++next)
+            pending.set(requestId, { done, fail, requestType })
+            socket.send(JSON.stringify({ op: 6, d: { requestType, requestId, requestData } }))
+          }),
+        })
+      }
+      if (op === 7) {
+        const waiting = pending.get(d.requestId)
+        pending.delete(d.requestId)
+        if (d.requestStatus.result) waiting.done(d.responseData)
+        else waiting.fail(new Error(`${waiting.requestType}: ${d.requestStatus.code} ${d.requestStatus.comment ?? ''}`))
+      }
+    }
+  })
+}
+
+function sourceSettings(value) {
+  const common = { close_when_inactive: false, restart_on_activate: false, hw_decode: true }
+  if (/^(rtsp|udp|srt|http):/.test(value)) {
+    return { ...common, is_local_file: false, input: value, buffering_mb: 0, reconnect_delay_sec: 2,
+      input_format: value.startsWith('udp:') ? 'mpegts' : '' }
+  }
+  return { ...common, is_local_file: true, local_file: value, looping: true }
+}
+
+async function main() {
+  console.log(`OBS destination: ${args.url}`)
+  const obs = await connect()
+  const { request } = obs
+  const sceneNames = async () => (await request('GetSceneList')).scenes.map((s) => s.sceneName)
+  const items = async (sceneName) => (await request('GetSceneItemList', { sceneName })).sceneItems
+  const inputNames = async () => (await request('GetInputList')).inputs.map((i) => i.inputName)
+  const { baseWidth, baseHeight } = await request('GetVideoSettings')
+  const fill = (sceneName, sceneItemId) => request('SetSceneItemTransform', { sceneName, sceneItemId,
+    sceneItemTransform: { positionX: 0, positionY: 0, boundsType: 'OBS_BOUNDS_SCALE_INNER', boundsWidth: baseWidth, boundsHeight: baseHeight } })
+
+  const cameras = [1, 2, 3].filter((n) => args[`cam${n}`])
+  // A second run (adding a camera mid-setup) must not change what the screen or the recording is showing.
+  const fresh = !(await sceneNames()).includes('SCREEN')
+  for (const name of ['SCREEN', ...cameras.map((n) => `REC Cam ${n}`)]) {
+    if (!(await sceneNames()).includes(name)) await request('CreateScene', { sceneName: name })
+  }
+
+  for (const n of cameras) {
+    const value = args[`cam${n}`]
+    const existing = value.startsWith('source:') ? value.slice(7) : undefined
+    const paced = value === 'paced' // BroadcastBuddy's low-delay wired camera source (OBS plugin)
+    const inputName = existing ?? (paced ? 'BroadcastBuddy Paced Tail 2' : `Show Cam ${n}`)
+    const sceneName = `REC Cam ${n}`
+    if (!(await inputNames()).includes(inputName)) {
+      if (existing) throw new Error(`OBS has no source named "${existing}"`)
+      await request('CreateInput', paced ? { sceneName, inputName, inputKind: 'bb_direct_frame_trial', inputSettings: {} }
+        : { sceneName, inputName, inputKind: 'ffmpeg_source', inputSettings: sourceSettings(value) })
+    } else if (!existing && !paced) {
+      await request('SetInputSettings', { inputName, inputSettings: sourceSettings(value), overlay: true })
+    }
+    await request('SetInputMute', { inputName, inputMuted: true })
+    for (const scene of [sceneName, 'SCREEN']) {
+      let item = (await items(scene)).find((i) => i.sourceName === inputName)
+      if (!item) item = await request('CreateSceneItem', { sceneName: scene, sourceName: inputName, sceneItemEnabled: fresh || scene !== 'SCREEN' })
+      await fill(scene, item.sceneItemId)
+    }
+  }
+
+  const animation = 'Screen Animation'
+  const animationSettings = { is_local_file: true, local_file: args.animation, looping: true,
+    close_when_inactive: false, restart_on_activate: false, hw_decode: true }
+  if (!(await inputNames()).includes(animation)) {
+    await request('CreateInput', { sceneName: 'SCREEN', inputName: animation, inputKind: 'ffmpeg_source', inputSettings: animationSettings })
+  } else {
+    await request('SetInputSettings', { inputName: animation, inputSettings: animationSettings, overlay: true })
+  }
+  // The animation must never be heard: muted, on no recording track, not monitored.
+  await request('SetInputMute', { inputName: animation, inputMuted: true })
+  await request('SetInputAudioTracks', { inputName: animation,
+    inputAudioTracks: { 1: false, 2: false, 3: false, 4: false, 5: false, 6: false } })
+  await request('SetInputAudioMonitorType', { inputName: animation, monitorType: 'OBS_MONITORING_TYPE_NONE' })
+
+  const screen = await items('SCREEN')
+  const top = screen.find((i) => i.sourceName === animation) ??
+    await request('CreateSceneItem', { sceneName: 'SCREEN', sourceName: animation })
+  await fill('SCREEN', top.sceneItemId)
+  await request('SetSceneItemIndex', { sceneName: 'SCREEN', sceneItemId: top.sceneItemId,
+    sceneItemIndex: (await items('SCREEN')).length - 1 })
+  if (fresh) await request('SetSceneItemEnabled', { sceneName: 'SCREEN', sceneItemId: top.sceneItemId, sceneItemEnabled: true })
+
+  // Exactly one camera behind the animation: the lowest-numbered one.
+  let first = true
+  for (const n of fresh ? cameras : []) {
+    const source = (await items(`REC Cam ${n}`))[0].sourceName
+    const item = (await items('SCREEN')).find((i) => i.sourceName === source)
+    await request('SetSceneItemEnabled', { sceneName: 'SCREEN', sceneItemId: item.sceneItemId, sceneItemEnabled: first })
+    first = false
+  }
+  if (fresh && cameras.length) await request('SetCurrentProgramScene', { sceneName: `REC Cam ${cameras[0]}` })
+  // Out of the multiview: a tap on the tablet must never put the stage screen into the recording.
+  await request('SetSourcePrivateSettings', { sourceName: 'SCREEN', sourceSettings: { show_in_multiview: false } })
+  console.log(`Scenes: ${(await sceneNames()).join(', ')}`)
+  obs.close()
+}
+
+main().catch((error) => { console.error(error.message); process.exit(1) })

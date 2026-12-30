@@ -517,10 +517,10 @@ function zoomNudge(dir: 'in' | 'out', speed: number, ms: number): void {
 }
 
 /** Map a spoken shot token (a number string or a saved label) to a preset slot. */
-function resolveShotSlot(camera: 1 | 2, token: string): number | null {
+function resolveShotSlot(camera: 1 | 2 | 3, token: string): number | null {
   const tok = token.trim().toLowerCase()
   if (!tok) return null
-  const list = (settings.getAll().voiceShots?.[camera] ?? []) as VoiceShot[]
+  const list = (settings.getAll().voiceShots?.[camera as 1 | 2] ?? []) as VoiceShot[]
   // numeric "shot 3"
   if (/^\d+$/.test(tok)) {
     const id = Number(tok)

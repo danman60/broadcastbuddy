@@ -1215,6 +1215,7 @@ export function Settings() {
               ['toggleRecording', 'Toggle recording (OBS)'],
               ['saveReplay', 'Save replay (OBS)'],
               ['autoDirector', 'Auto Director on/off'],
+              ['screenFlip', 'Stage screen: animation / live camera'],
             ] as Array<[keyof HotkeyConfig, string]>).map(([key, label]) => (
               <div key={key} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <label style={{ flex: 1, fontSize: 12 }}>{label}</label>

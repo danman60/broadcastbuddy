@@ -1,4 +1,6 @@
 import { ipcMain, dialog, BrowserWindow } from 'electron'
+import { changeScreen } from './services/screenShow'
+import { isScreenChange } from '../shared/screenShow'
 import fs from 'fs'
 import path from 'path'
 import { IPC, Trigger, OverlayStyling, LoopMode, StreamConfig, StartingSoonState, BroadcastPackage } from '../shared/types'
@@ -1447,32 +1449,32 @@ export function registerIpcHandlers(hasObsDock = () => false): void {
   })
 
   // ── Per-camera PTZ (dual-Xbox: left stick→cam1, right stick→cam2) ───────────
-  ipcMain.handle(IPC.CAMERA_NUDGE_XY_FOR, (_e, a: { camera: 1 | 2; yaw: number; pitch: number; stop?: boolean }) => {
+  ipcMain.handle(IPC.CAMERA_NUDGE_XY_FOR, (_e, a: { camera: 1 | 2 | 3; yaw: number; pitch: number; stop?: boolean }) => {
     nudgeCameraXYFor(a.camera, a.yaw, a.pitch, a.stop)
     return { ok: true }
   })
-  ipcMain.handle(IPC.CAMERA_ZOOM_VELOCITY_FOR, (_e, a: { camera: 1 | 2; dir: 'in' | 'out'; speed: number; stop?: boolean }) => {
+  ipcMain.handle(IPC.CAMERA_ZOOM_VELOCITY_FOR, (_e, a: { camera: 1 | 2 | 3; dir: 'in' | 'out'; speed: number; stop?: boolean }) => {
     zoomCameraVelocityFor(a.camera, a.dir, a.speed, a.stop)
     return { ok: true }
   })
-  ipcMain.handle(IPC.CAMERA_SLOW_ZOOM_FOR, (_e, a: { camera: 1 | 2; ms?: number; factor?: number }) => {
+  ipcMain.handle(IPC.CAMERA_SLOW_ZOOM_FOR, (_e, a: { camera: 1 | 2 | 3; ms?: number; factor?: number }) => {
     slowZoomPushFor(a.camera, a.ms && a.ms > 0 ? a.ms : 10000, a.factor && a.factor > 0 ? a.factor : 1.5)
     return { ok: true }
   })
-  ipcMain.handle(IPC.CAMERA_RECALL_PRESET_FOR, (_e, a: { camera: 1 | 2; n: number }) => {
+  ipcMain.handle(IPC.CAMERA_RECALL_PRESET_FOR, (_e, a: { camera: 1 | 2 | 3; n: number }) => {
     recallCameraPresetFor(a.camera, a.n)
     return { ok: true }
   })
-  ipcMain.handle(IPC.CAMERA_STOP_FOR, (_e, a: { camera: 1 | 2 }) => {
+  ipcMain.handle(IPC.CAMERA_STOP_FOR, (_e, a: { camera: 1 | 2 | 3 }) => {
     stopAllCameraMotionFor(a.camera)
     return { ok: true }
   })
-  ipcMain.handle(IPC.CAMERA_SET_AI_ENABLE_FOR, (_e, a: { camera: 1 | 2; on: boolean }) => {
+  ipcMain.handle(IPC.CAMERA_SET_AI_ENABLE_FOR, (_e, a: { camera: 1 | 2 | 3; on: boolean }) => {
     setCameraAiEnableFor(a.camera, a.on)
     return { ok: true }
   })
-  ipcMain.handle(IPC.CAMERA_PRESET_IDS, async (_e, a: { camera: 1 | 2 }) => {
-    return getCameraPresetIds(a?.camera === 2 ? 2 : 1)
+  ipcMain.handle(IPC.CAMERA_PRESET_IDS, async (_e, a: { camera: 1 | 2 | 3 }) => {
+    return getCameraPresetIds(a?.camera === 2 || a?.camera === 3 ? a.camera : 1)
   })
   ipcMain.handle(IPC.CAMERA_SWEEP_WAYPOINTS, (_e, a: { ids: number[]; ms?: number }) => {
     sweepWaypoints(a?.ids ?? [], a?.ms && a.ms > 0 ? a.ms : 6000)
@@ -1544,7 +1546,7 @@ export function registerIpcHandlers(hasObsDock = () => false): void {
     return { ok: true }
   })
   ipcMain.handle(IPC.CAMERA_DOCK_PRESET_GESTURE, async (_event, args: { preset: unknown; gesture: unknown }) => {
-    if (!hasObsDock() || settings.get('cameraHost2')?.trim()) return false
+    if (!hasObsDock()) return false
     await dockPresetGesture('gamepad', args.preset, args.gesture)
     return true
   })
@@ -1602,6 +1604,19 @@ export function registerIpcHandlers(hasObsDock = () => false): void {
   ipcMain.handle(IPC.CAMERA_STEP_TRACKING_ZOOM, async (_event, step: unknown) => {
     if (step !== -1 && step !== 1) throw new Error('Choose a tighter or wider Auto Zoom level.')
     await cameraTrackingZoom(step)
+  })
+
+  ipcMain.handle(IPC.CAMERA_UNDER_OBS_DOCK, () => hasObsDock())
+  // Dock, pad, Stream Deck and voice all change the selected camera: the pad's window must follow every one.
+  settings.onActiveCameraChange((camera) => {
+    for (const window of BrowserWindow.getAllWindows()) {
+      if (!window.isDestroyed()) window.webContents.send(IPC.SETTINGS_ACTIVE_CAMERA, camera)
+    }
+  })
+
+  ipcMain.handle(IPC.SCREEN_CHANGE, async (_event, change: unknown) => {
+    if (!isScreenChange(change)) throw new Error('Unknown screen change.')
+    await changeScreen(change)
   })
 
   // Live gimbal/zoom readout for the panel status. Never throws.

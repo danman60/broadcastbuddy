@@ -1,3 +1,4 @@
+import type { ScreenChange } from '../shared/screenShow'
 import { contextBridge, ipcRenderer } from 'electron'
 import { IPC } from '../shared/types'
 import type { StationCaptureSettings } from '../shared/stationCapture'
@@ -239,7 +240,7 @@ contextBridge.exposeInMainWorld('api', {
     ipcRenderer.invoke(IPC.CAMERA_DISCOVER),
   cameraApplyCurrent: (): Promise<{ ok: boolean }> =>
     ipcRenderer.invoke(IPC.CAMERA_APPLY_CURRENT),
-  cameraSelect: (id: 1 | 2): Promise<{ ok: boolean; active: 1 | 2 }> =>
+  cameraSelect: (id: 1 | 2 | 3): Promise<{ ok: boolean; active: 1 | 2 | 3 }> =>
     ipcRenderer.invoke(IPC.CAMERA_SELECT, { id }),
   cameraNudge: (args: {
     dir: 'up' | 'down' | 'left' | 'right'
@@ -277,6 +278,18 @@ contextBridge.exposeInMainWorld('api', {
     ipcRenderer.invoke(IPC.CAMERA_SET_AI_ENABLE, args),
   cameraToggleTracking: (): Promise<boolean | null> => ipcRenderer.invoke(IPC.CAMERA_TOGGLE_TRACKING),
   cameraStepTrackingZoom: (step: -1 | 1): Promise<void> => ipcRenderer.invoke(IPC.CAMERA_STEP_TRACKING_ZOOM, step),
+  cameraUnderObsDock: (): Promise<boolean> => ipcRenderer.invoke(IPC.CAMERA_UNDER_OBS_DOCK),
+  onActiveCamera: (callback: (camera: 1 | 2 | 3) => void): (() => void) => {
+    const listener = (_event: unknown, camera: 1 | 2 | 3) => callback(camera)
+    ipcRenderer.on(IPC.SETTINGS_ACTIVE_CAMERA, listener)
+    return () => { ipcRenderer.removeListener(IPC.SETTINGS_ACTIVE_CAMERA, listener) }
+  },
+  onCameraHosts: (callback: () => void): (() => void) => {
+    const listener = () => callback()
+    ipcRenderer.on(IPC.SETTINGS_CAMERA_HOSTS, listener)
+    return () => { ipcRenderer.removeListener(IPC.SETTINGS_CAMERA_HOSTS, listener) }
+  },
+  screenChange: (change: ScreenChange): Promise<void> => ipcRenderer.invoke(IPC.SCREEN_CHANGE, change),
   cameraGetState: (): Promise<{
     ok: boolean
     reachable: boolean
@@ -305,19 +318,19 @@ contextBridge.exposeInMainWorld('api', {
   },
 
   // ── Per-camera PTZ (dual-Xbox) ────────────────────────────────
-  cameraNudgeXYFor: (args: { camera: 1 | 2; yaw: number; pitch: number; stop?: boolean }): Promise<{ ok: boolean }> =>
+  cameraNudgeXYFor: (args: { camera: 1 | 2 | 3; yaw: number; pitch: number; stop?: boolean }): Promise<{ ok: boolean }> =>
     ipcRenderer.invoke(IPC.CAMERA_NUDGE_XY_FOR, args),
-  cameraZoomVelocityFor: (args: { camera: 1 | 2; dir: 'in' | 'out'; speed: number; stop?: boolean }): Promise<{ ok: boolean }> =>
+  cameraZoomVelocityFor: (args: { camera: 1 | 2 | 3; dir: 'in' | 'out'; speed: number; stop?: boolean }): Promise<{ ok: boolean }> =>
     ipcRenderer.invoke(IPC.CAMERA_ZOOM_VELOCITY_FOR, args),
-  cameraSlowZoomFor: (args: { camera: 1 | 2; ms?: number; factor?: number }): Promise<{ ok: boolean }> =>
+  cameraSlowZoomFor: (args: { camera: 1 | 2 | 3; ms?: number; factor?: number }): Promise<{ ok: boolean }> =>
     ipcRenderer.invoke(IPC.CAMERA_SLOW_ZOOM_FOR, args),
-  cameraRecallPresetFor: (args: { camera: 1 | 2; n: number }): Promise<{ ok: boolean }> =>
+  cameraRecallPresetFor: (args: { camera: 1 | 2 | 3; n: number }): Promise<{ ok: boolean }> =>
     ipcRenderer.invoke(IPC.CAMERA_RECALL_PRESET_FOR, args),
-  cameraStopFor: (args: { camera: 1 | 2 }): Promise<{ ok: boolean }> =>
+  cameraStopFor: (args: { camera: 1 | 2 | 3 }): Promise<{ ok: boolean }> =>
     ipcRenderer.invoke(IPC.CAMERA_STOP_FOR, args),
-  cameraSetAiEnableFor: (args: { camera: 1 | 2; on: boolean }): Promise<{ ok: boolean }> =>
+  cameraSetAiEnableFor: (args: { camera: 1 | 2 | 3; on: boolean }): Promise<{ ok: boolean }> =>
     ipcRenderer.invoke(IPC.CAMERA_SET_AI_ENABLE_FOR, args),
-  cameraGetPresetIds: (args: { camera: 1 | 2 }): Promise<{ ok: boolean; reachable: boolean; ids: number[]; error?: string }> =>
+  cameraGetPresetIds: (args: { camera: 1 | 2 | 3 }): Promise<{ ok: boolean; reachable: boolean; ids: number[]; error?: string }> =>
     ipcRenderer.invoke(IPC.CAMERA_PRESET_IDS, args),
   cameraSweepWaypoints: (args: { ids: number[]; ms?: number }): Promise<{ ok: boolean }> =>
     ipcRenderer.invoke(IPC.CAMERA_SWEEP_WAYPOINTS, args),

@@ -1,0 +1,41 @@
+# Magic show, Thu Dec 31: screen flip + clean recording, three Tail 2s
+
+Brief: `docs/BRIEF-2026-12-30-magic-show.md`.
+Purpose, his words: "we need to be live projecting onto this screen but then I also need to take the live projection down
+sometimes and have live video up on the screen and need the recording that I make to be as complete as possible afterwards".
+
+## OBS model (standard OBS, no C++ changes)
+- Scene `SCREEN` (projector only, never Program): `Screen Animation` (muted media source, no audio tracks, loops) over the
+  camera sources; exactly one camera item enabled. Hiding the animation item shows live camera.
+- Scenes `REC Cam 1..3` (Program = what records): one full-frame camera each. Same inputs as in SCREEN.
+- Board feed = OBS global audio device. Animation audio never reaches any track.
+
+## Steps (each with its check)
+- [x] 1. `src/main/services/screenShow.ts`: read/flip/screen camera/record camera/open projector over OBS WebSocket.
+      Check: real OBS, flip leaves Program unchanged.
+- [x] 2. Setup script `scripts/magic-show-setup.cjs` builds the scenes over OBS WebSocket (explicit `--url`, prints target).
+      Check: run twice, no duplicates.
+- [x] 3. Dock block: large "AUDIENCE SEES ..." state read back from OBS, flip button, screen camera, recording camera,
+      reopen screen on a chosen monitor (never fall back to primary), alert if SCREEN becomes Program.
+      Check: `shot-approve` of the dock in a real browser against real OBS.
+- [x] 4. Hotkey (F2) and controller View button flip the screen. Check: key/pad event flips real OBS.
+- [x] 5. PROOF: record >= 5 min on real OBS, flip 10 times; frames of screen output and recording side by side.
+      Projector after monitor loss/return and after OBS restart. Commit + push.
+- [x] 6. Three cameras: CameraId 1|2|3; dock and pad act on the selected camera. Pad: existing single-camera mapping
+      unchanged, D-pad Left/Up/Right = camera 1/2/3, D-pad Down = that camera to the screen, View = flip.
+      Standalone dual-stick mapping unchanged. Check: protocol fixture sees commands only on the selected host.
+- [x] 7. Cameras 2/3: one ffmpeg pull per camera, stream copy to OBS (UDP) and to a file while OBS records.
+      Camera 1 keeps the existing 4K archive + paced source. Card recording start/stop with OBS record.
+      Check: RTSP fixture; files play; adding camera 3 does not restart 1 or 2.
+- [ ] 8. DART: back up, new profile + scene collection, install, measure load with all cameras, rehearse.
+- [ ] 9. One-page on-site sheet for his phone.
+
+## Deviations
+- Owner 15:00 ET: two cameras are the plan (1 at the back for zoom, 2 at the side of stage for angles/close-up), third optional.
+  Tablet tap-to-switch must work; pending Windows / OBS / BroadcastBuddy updates to be applied.
+- SCREEN is hidden from the OBS multiview so a tablet tap cannot put it into the recording.
+- `node_modules` had been cleared from the repo; `npm ci` fails on a stale Windows optional entry in the lock file, `npm install --no-save` works.
+- Full-screen projector cannot be captured with GDI on FIRMAMENT (returns white); Desktop Duplication on adapter 1 works.
+- Proofs (FIRMAMENT OBS 33.0.3, stand-in cameras): 5 min 25 s / 10 flips twice; every recorded frame a camera except the
+  fade at two deliberate record-camera switches. Controller, F2, per-camera files and card commands against fixtures.
+  Evidence: /mnt/sata/bulk/BroadcastBuddy/2026-12-31-magic-show/proof/. Projector after display loss / OBS restart: still open, do on DART.

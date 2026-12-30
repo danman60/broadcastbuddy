@@ -13,6 +13,7 @@ import { getSettings } from './settings'
 import { DEFAULT_HOTKEYS, HotkeyConfig } from '../../shared/types'
 import { createLogger } from '../logger'
 import * as autoDirector from './autoDirector'
+import { changeScreen } from './screenShow'
 
 const logger = createLogger('hotkeys')
 
@@ -47,6 +48,7 @@ export function register(): void {
   // configured (goHomeViaCamera early-returns + is fully guarded internally).
   registerKey(hk.cameraGoHome, 'Go Wide / Panic', () => goHomeViaCamera())
   registerKey(hk.autoDirector, 'Auto Director on/off', () => { void autoDirector.toggle() })
+  registerKey(hk.screenFlip, 'Flip stage screen', async () => { await changeScreen({ flip: true }) })
 
   logger.info(`Global hotkeys registered: ${registeredKeys.join(', ') || '(none)'}`)
 }

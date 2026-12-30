@@ -1,7 +1,7 @@
 import { setTimeout as delay } from 'node:timers/promises'
 import { COLOR_FIELDS, COLOR_STYLES, EXPOSURE_COMPENSATION, EXPOSURE_METERING, EXPOSURE_MODES, SHUTTER_SPEEDS,
   WHITE_BALANCE_MODES, type Tail2ExposureCompensation, type Tail2Image } from '../../shared/tail2Image'
-import { programCameraSdkUrl } from './cameraDirector'
+import { selectedCameraSdkUrl } from './cameraDirector'
 
 const whiteBalance = 'whitebalance/config'
 const styleMode = 'style/mode'
@@ -90,12 +90,12 @@ function imageConfirmed(change: ImagePayload, image: Tail2Image): boolean {
 let pending = Promise.resolve()
 
 function queueCameraImage<T>(operation: (base: string, verifyCamera: () => void) => Promise<T>): Promise<T> {
-  const base = programCameraSdkUrl('image/')
+  const base = selectedCameraSdkUrl('image/')
   if (!base) return Promise.reject(new Error('Connect the Tail 2 to adjust its image.'))
 
   const next = pending.then(async () => {
     const verifyCamera = () => {
-      if (programCameraSdkUrl('image/') !== base) throw new Error('Camera changed. Reopen Image to read its settings.')
+      if (selectedCameraSdkUrl('image/') !== base) throw new Error('Camera changed. Reopen Image to read its settings.')
     }
     verifyCamera()
     return operation(base, verifyCamera)

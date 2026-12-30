@@ -14,7 +14,7 @@ import { defaultXboxMotionSpeeds, isXboxMotionSpeeds } from '../shared/xboxMotio
 import { createLogger } from './logger'
 import { getStationCaptureStatus, configureStationCapture, refreshStationPreview, retryBook, saveFrame, type StationFeedRoute } from './services/stationCapture'
 import { PACED_SOURCE_KIND } from './services/stationMedia'
-import { cameraTrackingMode, cameraTrackingSpeed, cameraTrackingState, cameraTrackingZoom, goHomeViaCamera, readTail2Battery, recallCameraPreset, resetCameraConnection } from './services/cameraDirector'
+import { cameraTrackingMode, cameraTrackingSpeed, cameraTrackingState, cameraTrackingZoom, goHomeViaCamera, readTail2Battery, recallCameraPreset, resetCameraConnection, discoverCamera, getActiveCameraId, setActiveCamera } from './services/cameraDirector'
 import { isTrackingMode, isTrackingSpeed, isTrackingZoom, STREAM_PRESETS, type StreamPresetStatus } from '../shared/obsPlugin'
 import { chooseCaptureFolder, openCaptureFolder, serveBrowseCopy } from './stationCaptureIpc'
 import * as obs from './services/obsConnection'
@@ -25,8 +25,25 @@ import { dockAudienceEvent, openDockAudienceWatch, readDockAudience } from './se
 import { cameraExposureCompensation, cameraImage } from './services/tail2Image'
 import { dockCameraPeak, dockCameraVolume } from './services/dockAudio'
 import { requestObsDockNative } from './services/obsDockNative'
+import { changeScreen, screenStatus } from './services/screenShow'
+import { CAMERA_IDS, isScreenChange, type CameraId } from '../shared/screenShow'
+import { cameraFeedStatus, startIsoCameras, stopIsoCameras } from './services/isoCameras'
 
 const log = createLogger('obsPluginDock')
+const cameraHostKeys = { 1: 'cameraHost', 2: 'cameraHost2', 3: 'cameraHost3' } as const
+
+function cameraList() {
+  return {
+    selected: getActiveCameraId(),
+    cameras: CAMERA_IDS.map((id) => ({ id, host: (settings.get(cameraHostKeys[id]) ?? '').trim(), ...cameraFeedStatus(id) })),
+  }
+}
+
+function sendToWindows(channel: string, value: unknown): void {
+  for (const window of BrowserWindow.getAllWindows()) {
+    if (!window.isDestroyed()) window.webContents.send(channel, value)
+  }
+}
 const inputName = 'BroadcastBuddy Tail 2'
 const pacedInputName = 'BroadcastBuddy Paced Tail 2'
 type ObsInput = { inputName: string; inputKind: string }
@@ -201,6 +218,8 @@ async function addCameraSource(): Promise<void> {
 export function startObsPluginDock(session: ObsPluginSession, showCompanion: () => void): void {
   currentSession = session
   openCompanion = showCompanion
+  startIsoCameras()
+  sendToWindows(IPC.SETTINGS_CAMERA_HOSTS, null) // an already-open window must learn it is now under the dock
   if (server) {
     const address = server.address()
     if (address && typeof address !== 'string') announceDock(session, address.port)
@@ -268,7 +287,7 @@ export function startObsPluginDock(session: ObsPluginSession, showCompanion: () 
     const bearer = /^Bearer ([a-f0-9]{64})$/i.exec(req.get('Authorization') ?? '')?.[1]
     if (!valid(bearer)) { res.sendStatus(401); return }
     try {
-      const { config, id, frame, preset, gesture, host, inverted, speeds, zoom, eventId, streamId, image, mode, trackingSpeed, ev, volume, profileRevision } = req.body ?? {}
+      const { config, id, frame, preset, gesture, host, inverted, speeds, zoom, eventId, streamId, image, mode, trackingSpeed, ev, volume, profileRevision, change, camera } = req.body ?? {}
       let result: unknown = null
       switch (req.params.action) {
         case 'stream-preset': result = await streamPreset(mode, profileRevision); break
@@ -276,6 +295,10 @@ export function startObsPluginDock(session: ObsPluginSession, showCompanion: () 
         case 'event-audience': result = await readDockAudience(eventId, streamId, currentSession?.controlPipe); break
         case 'event-audience-config': result = dockAudienceEvent(eventId); break
         case 'event-audience-watch': await openDockAudienceWatch(eventId, streamId); break
+        case 'screen':
+          if (change !== undefined && !isScreenChange(change)) throw new Error('Unknown screen change.')
+          result = change === undefined ? await screenStatus() : await changeScreen(change)
+          break
         case 'camera-image': result = await cameraImage(image); break
         case 'camera-ev': result = await cameraExposureCompensation(ev); break
         case 'camera-audio-peak': result = await dockCameraPeak(currentSession?.obsPort ?? 0); break
@@ -317,13 +340,41 @@ export function startObsPluginDock(session: ObsPluginSession, showCompanion: () 
           result = true
           break
         }
-        case 'camera-host':
+        case 'camera-host': {
+          const slot = (camera ?? 1) as CameraId
+          if (!CAMERA_IDS.includes(slot)) throw new Error('Choose camera 1, 2 or 3.')
+          const key = cameraHostKeys[slot]
           if (host !== undefined) {
-            if (typeof host !== 'string' || !/^[a-z0-9][a-z0-9.-]{0,252}$/i.test(host.trim())) throw new Error('Enter a camera IP address or hostname.')
-            settings.set('cameraHost', host.trim())
+            const next = typeof host === 'string' ? host.trim() : null
+            // Blank removes camera 2 or 3. Camera 1 always has an address.
+            if (next === null || (next === '' ? slot === 1 : !/^[a-z0-9][a-z0-9.-]{0,252}$/i.test(next))) {
+              throw new Error('Enter a camera IP address or hostname.')
+            }
+            if (next && CAMERA_IDS.some((id) => id !== slot && (settings.get(cameraHostKeys[id]) ?? '').trim() === next)) {
+              throw new Error('Another camera already uses that address.')
+            }
+            settings.set(key, next)
+            if (!next && settings.get('activeCameraId') === slot) setActiveCamera(1)
             resetCameraConnection()
+            sendToWindows(IPC.SETTINGS_CAMERA_HOSTS, null)
           }
-          result = settings.get('cameraHost') ?? ''
+          result = settings.get(key) ?? ''
+          break
+        }
+        case 'camera-find': {
+          const taken = CAMERA_IDS.filter((id) => id !== camera).map((id) => (settings.get(cameraHostKeys[id]) ?? '').trim())
+          const found = await discoverCamera(taken.filter(Boolean))
+          if (!found.host) throw new Error('No unassigned camera answered on this network.')
+          result = found.host
+          break
+        }
+        case 'cameras':
+          if (camera !== undefined) {
+            if (!CAMERA_IDS.includes(camera)) throw new Error('Choose camera 1, 2 or 3.')
+            cancelDockPresetHold()
+            setActiveCamera(camera)
+          }
+          result = cameraList()
           break
         case 'camera-invert-y':
           if (inverted !== undefined) {
@@ -383,6 +434,7 @@ export function startObsPluginDock(session: ObsPluginSession, showCompanion: () 
 
 export function stopObsPluginDock(): void {
   cancelDockPresetHold()
+  stopIsoCameras()
   server?.close()
   server?.closeAllConnections()
   server = null

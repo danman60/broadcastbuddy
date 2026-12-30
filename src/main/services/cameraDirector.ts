@@ -24,6 +24,7 @@
  *    (this file is bundled CJS) so a static ESM import can't break the build.
  *  - Isolated here so the feature is easy to remove or extend.
  */
+import { CAMERA_IDS, type CameraId } from '../../shared/screenShow'
 import * as os from 'os'
 import { createLogger } from '../logger'
 import * as settings from './settings'
@@ -148,17 +149,21 @@ async function loadCameraModule(): Promise<CameraModule | null> {
 export function isCameraFeatureActive(s: AppSettings = settings.getAll()): boolean {
   const autoMode = s.cameraAutoMode === true
   const host = (s.cameraHost || '').trim()
-  const host2 = (s.cameraHost2 || '').trim()
-  return autoMode || host.length > 0 || host2.length > 0
+  const extra = [s.cameraHost2, s.cameraHost3].some((h) => (h || '').trim())
+  return autoMode || host.length > 0 || extra
 }
 
 /**
  * The ACTIVE camera id (which PTZ the manual/Xbox/deck controls target). 1 or 2.
  * Default 1. Camera 1 is also the program/auto camera (routine cadence).
  */
-export function getActiveCameraId(s: AppSettings = settings.getAll()): 1 | 2 {
-  return s.activeCameraId === 2 ? 2 : 1
+export function getActiveCameraId(s: AppSettings = settings.getAll()): CameraId {
+  const id = CAMERA_IDS.includes(s.activeCameraId as CameraId) ? s.activeCameraId as CameraId : 1
+  // A removed camera must not keep the controls: fall back to camera 1.
+  return id !== 1 && !(s[hostSetting[id]] || '').trim() ? 1 : id
 }
+
+const hostSetting = { 1: 'cameraHost', 2: 'cameraHost2', 3: 'cameraHost3' } as const
 
 /**
  * Resolve a SPECIFIC camera's host. Camera 1 falls back to the OBSBOT default
@@ -166,12 +171,9 @@ export function getActiveCameraId(s: AppSettings = settings.getAll()): 1 | 2 {
  * it's off unless an IP is typed. Returns null when the feature is inactive OR the
  * requested camera has no host.
  */
-export function resolveCameraHostFor(id: 1 | 2, s: AppSettings = settings.getAll()): string | null {
+export function resolveCameraHostFor(id: CameraId, s: AppSettings = settings.getAll()): string | null {
   if (!isCameraFeatureActive(s)) return null
-  if (id === 2) {
-    const h = (s.cameraHost2 || '').trim()
-    return h || null
-  }
+  if (id !== 1) return (s[hostSetting[id]] || '').trim() || null
   const h = (s.cameraHost || '').trim()
   return h || DEFAULT_CAMERA_HOST
 }
@@ -192,8 +194,9 @@ export function resolveProgramCameraHost(s: AppSettings = settings.getAll()): st
 }
 
 /** Set which PTZ camera the manual/Xbox/deck controls drive (1 or 2). Persists. */
-export function setActiveCamera(id: number): 1 | 2 {
-  const v: 1 | 2 = Number(id) === 2 ? 2 : 1
+export function setActiveCamera(id: number): CameraId {
+  const v: CameraId = CAMERA_IDS.includes(id as CameraId) ? id as CameraId : 1
+  if (v !== 1 && !resolveCameraHostFor(v)) return getActiveCameraId() // no camera there: keep the one in hand
   settings.set('activeCameraId', v)
   logger.info(`Active PTZ camera = ${v}`)
   notifyActivity() // hoisted fn declaration (defined with the activity block below)
@@ -207,10 +210,8 @@ function resolvePort(s: AppSettings = settings.getAll()): number {
 
 /** HTTP port for a resolved host (camera 2's host uses cameraPort2). */
 function resolvePortForHost(host: string, s: AppSettings = settings.getAll()): number {
-  const host2 = (s.cameraHost2 || '').trim()
-  if (host2 && host === host2) {
-    const p2 = s.cameraPort2
-    return typeof p2 === 'number' && Number.isFinite(p2) && p2 > 0 ? p2 : 80
+  for (const [key, p] of [['cameraHost2', s.cameraPort2], ['cameraHost3', s.cameraPort3]] as const) {
+    if ((s[key] || '').trim() === host) return typeof p === 'number' && Number.isFinite(p) && p > 0 ? p : 80
   }
   return resolvePort(s)
 }
@@ -225,11 +226,11 @@ interface Tail2BatteryTelemetry {
 
 export async function readTail2Battery(): Promise<CameraBatteryStatus | null> {
   const configured = settings.getAll()
-  const host = resolveProgramCameraHost(configured)
+  const host = resolveCameraHost(configured)
   if (!host || !/^[a-z0-9][a-z0-9.-]{0,252}$/i.test(host)) return null
 
   try {
-    const port = resolvePort(configured)
+    const port = resolvePortForHost(host, configured)
     const response = await fetch(`http://${host}:${port}/camera/test/status`, {
       redirect: 'error',
       signal: AbortSignal.timeout(2_000),
@@ -260,11 +261,12 @@ export async function readTail2Battery(): Promise<CameraBatteryStatus | null> {
   }
 }
 
-export function programCameraSdkUrl(path: string): string | null {
+/** Dock controls (tracking, image, mic, presets) act on the selected camera; camera 1 unless changed. */
+export function selectedCameraSdkUrl(path: string): string | null {
   const configured = settings.getAll()
-  const host = resolveProgramCameraHost(configured)
+  const host = resolveCameraHost(configured)
   if (!host || !/^[a-z0-9][a-z0-9.-]{0,252}$/i.test(host)) return null
-  return `http://${host}:${resolvePort(configured)}/camera/sdk/${path}`
+  return `http://${host}:${resolvePortForHost(host, configured)}/camera/sdk/${path}`
 }
 
 async function readWriteTrackingZoom(url: string, next?: TrackingZoom): Promise<TrackingZoom | null> {
@@ -288,7 +290,7 @@ async function readWriteTrackingZoom(url: string, next?: TrackingZoom): Promise<
 let zoomQueue: Promise<TrackingZoom | null> = Promise.resolve(null)
 
 export function cameraTrackingZoom(next?: TrackingZoom | -1 | 1): Promise<TrackingZoom | null> {
-  const url = programCameraSdkUrl('ai/human/zoomtype')
+  const url = selectedCameraSdkUrl('ai/human/zoomtype')
   if (!url) return Promise.reject(new Error('Connect the Tail 2 to adjust Auto Zoom.'))
   const operation = zoomQueue.then(async () => {
     if (typeof next !== 'number') return readWriteTrackingZoom(url, next)
@@ -314,12 +316,12 @@ let trackingQueue: Promise<void> = Promise.resolve()
 let trackingEndpointGeneration = 0
 settings.onCameraEndpointChange(() => { trackingEndpointGeneration++ })
 
-function queueTracking<T>(path: string, readOnly: boolean, target: 'dock' | 1 | 2,
+function queueTracking<T>(path: string, readOnly: boolean, target: 'dock' | CameraId,
   command: (url: string, checkEndpoint: () => void) => Promise<T>): Promise<T | null> {
   const configured = settings.getAll()
-  const host = target === 'dock' ? configured.cameraHost?.trim() || DEFAULT_CAMERA_HOST : resolveCameraHostFor(target, configured)
+  const host = target === 'dock' ? resolveCameraHost(configured) ?? DEFAULT_CAMERA_HOST : resolveCameraHostFor(target, configured)
   if (!host || !/^[a-z0-9][a-z0-9.-]{0,252}$/i.test(host)) return Promise.resolve(null)
-  const port = target === 'dock' ? resolvePort(configured) : resolvePortForHost(host, configured)
+  const port = resolvePortForHost(host, configured)
   const url = `http://${host}:${port}/camera/sdk/${path}`
   const generation = trackingEndpointGeneration
   const checkEndpoint = () => {
@@ -365,7 +367,8 @@ export function cameraTrackingMode(action?: TrackingMode | boolean | 'toggle'): 
       if (verified !== next) throw new Error(error)
       remember(verified)
     }
-    settings.set('cameraAutoMode', next !== 'none')
+    // Routine auto-framing is camera 1's; tracking on another camera must not switch it on or off.
+    if (getActiveCameraId() === 1) settings.set('cameraAutoMode', next !== 'none')
     return next
   })
 }
@@ -393,8 +396,8 @@ export function cameraTrackingSpeed(next?: TrackingSpeed): Promise<TrackingSpeed
   })
 }
 
-export async function saveProgramCameraPreset(preset: number): Promise<void> {
-  const url = programCameraSdkUrl('ptz/preset')
+export async function saveSelectedCameraPreset(preset: number): Promise<void> {
+  const url = selectedCameraSdkUrl('ptz/preset')
   if (!url) throw new Error('Connect the Tail 2 to save a preset.')
   const read = async () => {
     const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(2_000) })
@@ -708,7 +711,7 @@ async function probeObsbot(ip: string, port: number, timeoutMs: number): Promise
  * Discover the OBSBOT on the local network. Scans each private /24 in chunks,
  * returns the first host answering the REST signature. Never throws.
  */
-export async function discoverCamera(): Promise<CameraDiscoverResult> {
+export async function discoverCamera(taken: string[] = []): Promise<CameraDiscoverResult> {
   const port = resolvePort(settings.getAll())
   const subnets = privateSubnetPrefixes()
   const CHUNK = 64
@@ -721,7 +724,7 @@ export async function discoverCamera(): Promise<CameraDiscoverResult> {
         const chunk = ips.slice(i, i + CHUNK)
         const results = await Promise.all(chunk.map((ip) => probeObsbot(ip, port, TIMEOUT_MS)))
         scanned += chunk.length
-        const hit = results.find((r) => r !== null)
+        const hit = results.find((r) => r !== null && !taken.includes(r))
         if (hit) {
           logger.info(`Camera discovered at ${hit} (scanned ${scanned} on ${subnets.join(', ')})`)
           return { found: true, host: hit, scanned, subnets }
@@ -737,7 +740,7 @@ export async function discoverCamera(): Promise<CameraDiscoverResult> {
 
 /** Drop the cached Director (after a host change) so the next call reconnects. */
 /** Health ping for the show monitor: true/false = camera answered/not; null = camera not configured. */
-export async function pingCamera(id: 1 | 2): Promise<boolean | null> {
+export async function pingCamera(id: CameraId): Promise<boolean | null> {
   const host = resolveCameraHostFor(id)
   if (!host) return null
   return (await probeObsbot(host, resolvePortForHost(host), 2000)) !== null
@@ -881,15 +884,15 @@ function setSweepRunning(on: boolean): void {
 // Last preset recall, shown as "moving" until the Tail 2 has had time to arrive (no pose read-back:
 // wide↔tight zoom travel measured 12-14 s on DART 2026-10-29).
 const RECALL_SETTLE_MS = 14_000
-let recalling: { cam: 1 | 2; slot: number } | null = null
+let recalling: { cam: CameraId; slot: number } | null = null
 let recallTimer: NodeJS.Timeout | null = null
-function noteRecall(cam: 1 | 2, slot: number): void {
+function noteRecall(cam: CameraId, slot: number): void {
   recalling = { cam, slot }
   if (recallTimer) clearTimeout(recallTimer)
   recallTimer = setTimeout(() => { recalling = null; notifyActivity() }, RECALL_SETTLE_MS)
   notifyActivity()
 }
-export function getCameraActivity(): { activeCam: 1 | 2; sweepRunning: boolean; bounceRunning: boolean; recalling: { cam: 1 | 2; slot: number } | null } {
+export function getCameraActivity(): { activeCam: CameraId; sweepRunning: boolean; bounceRunning: boolean; recalling: { cam: CameraId; slot: number } | null } {
   return { activeCam: getActiveCameraId(), sweepRunning, bounceRunning: bounces.size > 0, recalling }
 }
 
@@ -904,7 +907,7 @@ export function getCameraActivity(): { activeCam: 1 | 2; sweepRunning: boolean; 
 // One bounce per camera; starting a new one replaces it. Killed by stopBounce,
 // cameraStop (panic), or any abortCameraMoves() bump (moveGeneration check).
 export interface BounceConfig {
-  camera: 1 | 2
+  camera: CameraId
   preset?: number // start preset to recall before the first leg
   yaw: number // signed cruise yaw velocity (units; + = right first)
   pitch: number // signed cruise pitch velocity
@@ -913,9 +916,9 @@ export interface BounceConfig {
 }
 
 const BOUNCE_TICK_MS = 100
-const bounces = new Map<1 | 2, { timer: NodeJS.Timeout }>()
+const bounces = new Map<CameraId, { timer: NodeJS.Timeout }>()
 
-export function stopBounce(camera: 1 | 2): void {
+export function stopBounce(camera: CameraId): void {
   const b = bounces.get(camera)
   if (!b) return
   clearInterval(b.timer)
@@ -1185,7 +1188,7 @@ export type RecordedCmdKind =
   | 'gimbal' | 'gimbalStop' | 'zoom' | 'zoomStop'
   | 'slowPush' | 'slowPull' | 'recall' | 'home' | 'stop'
 export interface RecordedCmd {
-  camera: 1 | 2
+  camera: CameraId
   kind: RecordedCmdKind
   args?: Record<string, number | string>
 }
@@ -1202,7 +1205,7 @@ export function setCameraCommandSink(sink: CommandSink | null): void {
 export function setCommandSinkSuppressed(on: boolean): void {
   suppressSink = on
 }
-function notifyCommandSink(camera: 1 | 2, kind: RecordedCmdKind, args?: Record<string, number | string>): void {
+function notifyCommandSink(camera: CameraId, kind: RecordedCmdKind, args?: Record<string, number | string>): void {
   if (commandSink && !suppressSink) {
     try {
       commandSink({ camera, kind, args })
@@ -1213,7 +1216,7 @@ function notifyCommandSink(camera: 1 | 2, kind: RecordedCmdKind, args?: Record<s
 }
 
 /** Run `fn` against a SPECIFIC camera's HAL (by id), detached + guarded. */
-function withCamFor(id: 1 | 2, label: string, fn: (cam: CameraHal) => void): void {
+function withCamFor(id: CameraId, label: string, fn: (cam: CameraHal) => void): void {
   try {
     const host = resolveCameraHostFor(id)
     if (!host) return // that camera isn't configured — no-op
@@ -1233,7 +1236,7 @@ function withCamFor(id: 1 | 2, label: string, fn: (cam: CameraHal) => void): voi
 }
 
 /** Per-camera 2D gimbal velocity / stop (Xbox left=cam1, right=cam2). */
-export function nudgeCameraXYFor(id: 1 | 2, yaw: number, pitch: number, stop = false): void {
+export function nudgeCameraXYFor(id: CameraId, yaw: number, pitch: number, stop = false): void {
   withCamFor(id, 'nudge-xy', (cam) => {
     if (stop) cam.gimbalStopAll()
     else cam.gimbalVelocityXY(yaw, pitch)
@@ -1242,7 +1245,7 @@ export function nudgeCameraXYFor(id: 1 | 2, yaw: number, pitch: number, stop = f
 }
 
 /** Per-camera hold-to-zoom velocity / stop. */
-export function zoomCameraVelocityFor(id: 1 | 2, dir: 'in' | 'out', speed: number, stop = false): void {
+export function zoomCameraVelocityFor(id: CameraId, dir: 'in' | 'out', speed: number, stop = false): void {
   withCamFor(id, 'zoom-velocity', (cam) => {
     if (stop) void cam.stopZoom()
     else cam.zoomVelocity(dir, speed)
@@ -1251,7 +1254,7 @@ export function zoomCameraVelocityFor(id: 1 | 2, dir: 'in' | 'out', speed: numbe
 }
 
 /** Per-camera slow optical push (factor>1) or pull (factor<1). */
-export function slowZoomPushFor(id: 1 | 2, durationMs: number, factor: number): void {
+export function slowZoomPushFor(id: CameraId, durationMs: number, factor: number): void {
   const host = resolveCameraHostFor(id)
   if (!host) return
   slowZoomPushHost(host, durationMs, factor)
@@ -1259,14 +1262,14 @@ export function slowZoomPushFor(id: 1 | 2, durationMs: number, factor: number): 
 }
 
 /** Per-camera recall of a stored preset slot. */
-export function recallCameraPresetFor(id: 1 | 2, n: number): void {
+export function recallCameraPresetFor(id: CameraId, n: number): void {
   withCamFor(id, 'recall-preset', (cam) => cam.triggerPreset(n))
   notifyCommandSink(id, 'recall', { n })
   noteRecall(id, n)
 }
 
 /** Per-camera halt-all (cancel slow push + stop zoom + stop gimbal). */
-export function stopAllCameraMotionFor(id: 1 | 2): void {
+export function stopAllCameraMotionFor(id: CameraId): void {
   const host = resolveCameraHostFor(id)
   if (host) slowZoomActiveHosts.delete(host)
   withCamFor(id, 'stop-all', (cam) => {
@@ -1282,7 +1285,7 @@ export function saveCameraPreset(id: number, name?: string): void {
 }
 
 /** Per-camera store of the current pose as preset id. */
-export function saveCameraPresetFor(id: 1 | 2, n: number, name?: string): void {
+export function saveCameraPresetFor(id: CameraId, n: number, name?: string): void {
   withCamFor(id, 'save-preset', (cam) => cam.setPreset(n, name))
 }
 
@@ -1295,7 +1298,7 @@ const POSE_SCRATCH_SLOT = 199
  * Resolve once camera `id` has arrived at stored preset `slot` (pan/tilt within 0.3°, zoom within
  * 0.05×, two reads in a row), or after `timeoutMs`. Returns the ms waited. Never throws.
  */
-export async function waitForPresetPose(id: 1 | 2, slot: number, timeoutMs = 10000): Promise<number> {
+export async function waitForPresetPose(id: CameraId, slot: number, timeoutMs = 10000): Promise<number> {
   const t0 = Date.now()
   const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
   try {
@@ -1332,7 +1335,7 @@ export function deleteCameraPreset(id: number): void {
 }
 
 function writePanelTracking(path: 'ai/workmode' | 'ai/trackspeed', body: object,
-  target: 1 | 2 = getActiveCameraId() === 2 && resolveCameraHostFor(2) ? 2 : 1): void {
+  target: CameraId = resolveCameraHostFor(getActiveCameraId()) ? getActiveCameraId() : 1): void {
   void queueTracking(path, false, target, (url) => writeTrackingSetting(url, body, 'The Tail 2 rejected the tracking setting.'))
     .catch((error) => logger.warn('Camera tracking change failed:', error))
 }
@@ -1408,7 +1411,7 @@ export function setCameraAiEnable(on: boolean): void {
 /** Per-camera AI tracking on/off. Backs the dual-Xbox interlock: deflecting a
  *  stick disables THAT camera's AI (not just the active one), so a manual drive
  *  on camera 2 isn't fought by its tracker. */
-export function setCameraAiEnableFor(id: 1 | 2, on: boolean): void {
+export function setCameraAiEnableFor(id: CameraId, on: boolean): void {
   writePanelTracking('ai/workmode', { mode: on ? 'humanTrackingSingleMode' : 'none' }, id)
 }
 
@@ -1548,7 +1551,7 @@ export interface CameraPresetIdsResult {
  * voice/deck recall would silently no-op. Per-camera (id 1|2). Never throws —
  * always resolves a result object.
  */
-export async function getCameraPresetIds(id: 1 | 2): Promise<CameraPresetIdsResult> {
+export async function getCameraPresetIds(id: CameraId): Promise<CameraPresetIdsResult> {
   try {
     const host = resolveCameraHostFor(id)
     if (!host) return { ok: false, reachable: false, ids: [], error: 'Camera not configured' }

@@ -29,8 +29,8 @@ let recTimecode = ''
 let lastBytes = -1
 let flatPolls = 0
 let streamActive = false
-const camOk: Record<1 | 2, boolean | null> = { 1: null, 2: null }
-const camFails: Record<1 | 2, number> = { 1: 0, 2: 0 }
+const camOk: Record<1 | 2 | 3, boolean | null> = { 1: null, 2: null, 3: null }
+const camFails: Record<1 | 2 | 3, number> = { 1: 0, 2: 0, 3: 0 }
 
 export function setOnHealthChanged(cb: () => void): void {
   onChange = cb
@@ -93,7 +93,7 @@ export function getHealth(): ShowHealth {
     recording: recActive,
     recTimecode,
     streaming: streamActive,
-    cams: { 1: camOk[1], 2: camOk[2] },
+    cams: { 1: camOk[1], 2: camOk[2], 3: camOk[3] },
     alerts: [...alerts.values()],
   }
 }
@@ -140,7 +140,7 @@ async function pollObs(): Promise<void> {
   }
 }
 
-async function pollCam(id: 1 | 2): Promise<void> {
+async function pollCam(id: 1 | 2 | 3): Promise<void> {
   const ok = await pingCamera(id)
   if (ok === null) {
     // not configured → no alert, no status
@@ -164,7 +164,7 @@ async function tick(): Promise<void> {
   polling = true
   const before = JSON.stringify(getHealth())
   try {
-    await Promise.all([pollObs(), pollCam(1), pollCam(2)])
+    await Promise.all([pollObs(), pollCam(1), pollCam(2), pollCam(3)])
   } catch (err) {
     logger.error('poll failed:', err)
   } finally {

@@ -139,7 +139,7 @@ function CameraPanelActive(): React.ReactElement {
   const [savedFlashId, setSavedFlashId] = useState<number | null>(null)
   const [padLabel, setPadLabel] = useState<string | null>(null)
   // Multi-cam: which PTZ (1|2) the controls/Xbox drive. Mirrors activeCameraId.
-  const [activeCam, setActiveCam] = useState<1 | 2>(settings?.activeCameraId === 2 ? 2 : 1)
+  const [activeCam, setActiveCam] = useState<1 | 2 | 3>(settings?.activeCameraId ?? 1)
   // Collapsible sub-sections — PTZ (above) stays open; these start collapsed.
   const [trackingCollapsed, setTrackingCollapsed] = useState(true)
   const [imageCollapsed, setImageCollapsed] = useState(true)
@@ -288,8 +288,7 @@ function CameraPanelActive(): React.ReactElement {
     const ctrl = new GamepadController(
       {
         onRecallPreset: (n) => {
-          if (useStore.getState().settings?.cameraHost2?.trim()) void window.api.cameraRecallPreset({ n })
-          else void window.api.cameraRecallPresetFor({ camera: 1, n })
+          void window.api.cameraRecallPreset({ n })
         },
         onGoHome: () => { void window.api.cameraGoHome() },
         onToggleAi: () => { void toggleAi() },
@@ -315,12 +314,16 @@ function CameraPanelActive(): React.ReactElement {
           setTimeout(() => setManualFlash(false), 1500)
         },
         onConnection: (label) => setPadLabel(label),
+        onSelectCamera: (id) => { void window.api.cameraSelect(id) },
+        onScreenCamera: (screenCamera) => { void window.api.screenChange({ screenCamera }).catch((error) => console.warn('[pad] screen:', error.message)) },
+        onScreenFlip: () => { void window.api.screenChange({ flip: true }).catch((error) => console.warn('[pad] screen:', error.message)) },
       },
       { deadzone, expo, maxSpeed: stickMaxSpeed, axisLock, invertVertical, singlePtzSpeeds },
     )
     gamepadRef.current = ctrl
     ctrl.setButtonMap(useStore.getState().settings?.xboxButtonMap)
     ctrl.setSinglePtz(!(useStore.getState().settings?.cameraHost2 ?? '').trim())
+    ctrl.setTarget(useStore.getState().settings?.activeCameraId ?? 1)
     ctrl.start()
     return () => {
       ctrl.stop()
@@ -339,17 +342,37 @@ function CameraPanelActive(): React.ReactElement {
     gamepadRef.current?.setButtonMap(xboxButtonMap)
   }, [xboxButtonMap])
 
-  const singlePtz = !(settings?.cameraHost2 ?? '').trim()
+  // Under the OBS dock the pad always holds one camera at a time, however many are configured.
+  const [underDock, setUnderDock] = useState(false)
+  useEffect(() => { void window.api.cameraUnderObsDock().then(setUnderDock) }, [])
+  const singlePtz = underDock || !(settings?.cameraHost2 ?? '').trim()
   useEffect(() => {
     gamepadRef.current?.setSinglePtz(singlePtz)
   }, [singlePtz])
+  const chosen = settings?.activeCameraId ?? 1
+  const padCamera = (chosen === 2 && !settings?.cameraHost2?.trim()) || (chosen === 3 && !settings?.cameraHost3?.trim()) ? 1 : chosen
+  useEffect(() => {
+    gamepadRef.current?.setTarget(padCamera)
+  }, [padCamera])
+  // The dock and the pad both change these; re-read so every copy agrees.
+  useEffect(() => {
+    const reload = () => {
+      void window.api.settingsGet().then(setSettings)
+      void window.api.cameraUnderObsDock().then((value) => { setUnderDock(value); underDockRef.current = value })
+    }
+    const offCamera = window.api.onActiveCamera((id) => { setActiveCam(id); reload() })
+    const offHosts = window.api.onCameraHosts(reload)
+    return () => { offCamera(); offHosts() }
+  }, [setSettings])
 
   // ── AUTO/MANUAL toggle ──
   // AUTO/MANUAL drives BOTH the live AI tracker AND cameraAutoMode (the routine-
   // follow gate) so the dashboard button stays in sync with the Settings "Auto Mode"
   // checkbox — picking AUTO here is what lets routine changes command the camera.
+  const underDockRef = useRef(false)
+  useEffect(() => { void window.api.cameraUnderObsDock().then((value) => { underDockRef.current = value }) }, [])
   const toggleAi = useCallback(async () => {
-    if (!useStore.getState().settings?.cameraHost2?.trim()) {
+    if (underDockRef.current || !useStore.getState().settings?.cameraHost2?.trim()) {
       try {
         const next = await window.api.cameraToggleTracking()
         if (next === null) return
@@ -457,7 +480,7 @@ function CameraPanelActive(): React.ReactElement {
   }, [setSettings])
 
   // Multi-cam: switch which PTZ the controls/Xbox/deck drive (main persists it).
-  const selectCamera = useCallback(async (id: 1 | 2) => {
+  const selectCamera = useCallback(async (id: 1 | 2 | 3) => {
     setActiveCam(id)
     await window.api.cameraSelect(id)
   }, [])

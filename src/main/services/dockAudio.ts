@@ -1,4 +1,4 @@
-import { programCameraSdkUrl } from './cameraDirector'
+import { selectedCameraSdkUrl } from './cameraDirector'
 import * as obs from './obsConnection'
 import { PACED_SOURCE_KIND } from './stationMedia'
 
@@ -38,12 +38,12 @@ let pendingVolume = Promise.resolve()
 
 export function dockCameraVolume(value?: unknown): Promise<number> {
   if (value !== undefined && !isVolume(value)) return Promise.reject(new Error('Choose a mic volume from 0 to 100.'))
-  const url = programCameraSdkUrl(volumePath)
+  const url = selectedCameraSdkUrl(volumePath)
   if (!url) return Promise.reject(new Error('Connect the Tail 2 to read mic volume.'))
   const operation = pendingVolume.then(async () => {
     const error = value === undefined ? 'Tail 2 mic volume is unavailable.' : 'The Tail 2 did not confirm mic volume.'
     try {
-      if (url !== programCameraSdkUrl(volumePath)) throw new Error(error)
+      if (url !== selectedCameraSdkUrl(volumePath)) throw new Error(error)
       const options = { redirect: 'error' as const, signal: AbortSignal.timeout(1_500) }
       if (value !== undefined) {
         const write = await fetch(url, { ...options, method: 'PUT', headers: { 'Content-Type': 'application/json' },
@@ -55,7 +55,7 @@ export function dockCameraVolume(value?: unknown): Promise<number> {
       const read = await fetch(url, { ...options, signal: AbortSignal.timeout(1_500) })
       if (!read.ok) throw new Error(error)
       const { volume } = await read.json() as { volume?: unknown }
-      if (url !== programCameraSdkUrl(volumePath) || !isVolume(volume) || (value !== undefined && value !== volume)) {
+      if (url !== selectedCameraSdkUrl(volumePath) || !isVolume(volume) || (value !== undefined && value !== volume)) {
         throw new Error(error)
       }
       return volume

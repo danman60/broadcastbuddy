@@ -148,7 +148,7 @@ interface ElectronAPI {
   cameraProbe: () => Promise<{ ok: boolean; host: string; reachable: boolean; error?: string }>
   cameraDiscover: () => Promise<{ found: boolean; host?: string; scanned: number; subnets: string[] }>
   cameraApplyCurrent: () => Promise<{ ok: boolean }>
-  cameraSelect: (id: 1 | 2) => Promise<{ ok: boolean; active: 1 | 2 }>
+  cameraSelect: (id: 1 | 2 | 3) => Promise<{ ok: boolean; active: 1 | 2 | 3 }>
   cameraNudge: (args: {
     dir: 'up' | 'down' | 'left' | 'right'
     speed: number
@@ -188,6 +188,10 @@ interface ElectronAPI {
   cameraSetAiEnable: (args: { on: boolean }) => Promise<{ ok: boolean }>
   cameraToggleTracking: () => Promise<boolean | null>
   cameraStepTrackingZoom: (step: -1 | 1) => Promise<void>
+  cameraUnderObsDock: () => Promise<boolean>
+  onActiveCamera: (callback: (camera: 1 | 2 | 3) => void) => () => void
+  onCameraHosts: (callback: () => void) => () => void
+  screenChange: (change: import('../shared/screenShow').ScreenChange) => Promise<void>
   cameraGetState: () => Promise<{
     ok: boolean
     reachable: boolean
@@ -209,13 +213,13 @@ interface ElectronAPI {
   onVoiceState: (cb: (status: VoiceStatus) => void) => void
 
   // Per-camera PTZ (dual-Xbox)
-  cameraNudgeXYFor: (args: { camera: 1 | 2; yaw: number; pitch: number; stop?: boolean }) => Promise<{ ok: boolean }>
-  cameraZoomVelocityFor: (args: { camera: 1 | 2; dir: 'in' | 'out'; speed: number; stop?: boolean }) => Promise<{ ok: boolean }>
-  cameraSlowZoomFor: (args: { camera: 1 | 2; ms?: number; factor?: number }) => Promise<{ ok: boolean }>
-  cameraRecallPresetFor: (args: { camera: 1 | 2; n: number }) => Promise<{ ok: boolean }>
-  cameraStopFor: (args: { camera: 1 | 2 }) => Promise<{ ok: boolean }>
-  cameraSetAiEnableFor: (args: { camera: 1 | 2; on: boolean }) => Promise<{ ok: boolean }>
-  cameraGetPresetIds: (args: { camera: 1 | 2 }) => Promise<{ ok: boolean; reachable: boolean; ids: number[]; error?: string }>
+  cameraNudgeXYFor: (args: { camera: 1 | 2 | 3; yaw: number; pitch: number; stop?: boolean }) => Promise<{ ok: boolean }>
+  cameraZoomVelocityFor: (args: { camera: 1 | 2 | 3; dir: 'in' | 'out'; speed: number; stop?: boolean }) => Promise<{ ok: boolean }>
+  cameraSlowZoomFor: (args: { camera: 1 | 2 | 3; ms?: number; factor?: number }) => Promise<{ ok: boolean }>
+  cameraRecallPresetFor: (args: { camera: 1 | 2 | 3; n: number }) => Promise<{ ok: boolean }>
+  cameraStopFor: (args: { camera: 1 | 2 | 3 }) => Promise<{ ok: boolean }>
+  cameraSetAiEnableFor: (args: { camera: 1 | 2 | 3; on: boolean }) => Promise<{ ok: boolean }>
+  cameraGetPresetIds: (args: { camera: 1 | 2 | 3 }) => Promise<{ ok: boolean; reachable: boolean; ids: number[]; error?: string }>
   cameraSweepWaypoints: (args: { ids: number[]; ms?: number }) => Promise<{ ok: boolean }>
 
   // Shot recorder

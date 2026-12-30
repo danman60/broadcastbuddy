@@ -543,3 +543,21 @@
   .obs-dock *, .obs-dock *::after { transition: none; }
   .dock-key[data-phase="holding"]::before { animation: none; transform: scaleX(1); opacity: .5; }
 }
+
+/* Stage screen: read from across a dark table. */
+.dock-screen { border-bottom: 1px solid var(--edge); display: grid; gap: 6px; }
+.dock-screen-state { margin: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.dock-screen-state span { color: var(--text-secondary); }
+.dock-screen-state strong { font-size: 24px; font-weight: 700; letter-spacing: 0; color: var(--warning); }
+.dock-screen[data-showing="camera"] .dock-screen-state strong { color: var(--accent); }
+.obs-dock .dock-screen-flip { min-height: 52px; font-size: 17px; font-weight: 650; }
+.dock-screen-cameras { display: flex; align-items: center; gap: 5px; }
+.dock-screen-cameras span { width: 52px; color: var(--text-secondary); }
+.obs-dock .dock-screen-cameras .dock-key { flex: 1; font-size: 16px; }
+.obs-dock .dock-screen-cameras .dock-key[aria-pressed="true"] { border-color: var(--accent); background: #1f4a3a; color: #fff; }
+.dock-screen-warning { margin: 0; color: var(--danger); font-weight: 650; }
+.dock-screen-open { display: grid; gap: 5px; }
+.dock-screen-open p { margin: 0; color: var(--warning); }
+.dock-camera-select { margin-bottom: 6px; }
+.dock-camera-feeds { list-style: none; margin: 0 0 6px; padding: 0; color: var(--text-secondary); }
+.dock-camera-feeds li[data-bad="true"] { color: var(--danger); font-weight: 650; }

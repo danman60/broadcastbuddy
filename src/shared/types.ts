@@ -468,7 +468,9 @@ export interface AppSettings {
   // program/auto camera (routine cadence). See cameraDirector resolveCameraHostFor.
   cameraHost2?: string // 2nd OBSBOT camera IP. Empty = camera 2 off.
   cameraPort2?: number // 2nd camera HTTP port. Default 80.
-  activeCameraId?: 1 | 2 // which PTZ the manual/Xbox/deck controls target. Default 1.
+  cameraHost3?: string // 3rd camera. Empty = off.
+  cameraPort3?: number
+  activeCameraId?: 1 | 2 | 3 // which PTZ the manual/Xbox/deck controls target. Default 1.
   // ── OBSBOT camera — additive controls (all optional; defaults = current OFF
   // behaviour). The camera feature is considered ACTIVE when cameraAutoMode is
   // true OR cameraHost is non-empty (see resolveCameraHost / isCameraFeatureActive
@@ -528,7 +530,7 @@ export interface VoiceShotMap {
 /** A recognized voice command (helper → BB → renderer toast / WS broadcast). */
 export interface VoiceResult {
   ok: boolean // true = executed; false = rejected (low confidence / no match / unset shot)
-  camera: 1 | 2 // which camera the command targeted (active if no prefix spoken)
+  camera: 1 | 2 | 3 // which camera the command targeted (active if no prefix spoken)
   verb: string // canonical verb id (pushIn, slowPushIn, pullOut, zoomIn, wide, sweep, track, stop, recall, select)
   target?: string // shot token / label, when present
   text: string // human display string for the toast, e.g. "CAM2 ▸ PUSH IN"
@@ -549,7 +551,7 @@ export interface VoiceStatus {
 /** One timestamped pose-affecting command captured during a recording. */
 export interface RecordedMoveEvent {
   tMs: number // ms since recording start
-  camera: 1 | 2
+  camera: 1 | 2 | 3
   kind: string // gimbal | gimbalStop | zoom | zoomStop | slowPush | slowPull | recall
   args?: Record<string, number | string>
 }
@@ -561,7 +563,7 @@ export interface RecordedMove {
   durationMs: number
   events: RecordedMoveEvent[]
   createdAt: string // ISO
-  start?: { camera: 1 | 2; slot: number } // camera preset holding the pose at record start
+  start?: { camera: 1 | 2 | 3; slot: number } // camera preset holding the pose at record start
 }
 
 /** Recorder status pushed to the renderer. */
@@ -904,6 +906,7 @@ export interface HotkeyConfig {
   cameraGoHome: string
   /** Auto Director on/off. */
   autoDirector: string
+  screenFlip: string
 }
 
 export const DEFAULT_HOTKEYS: HotkeyConfig = {
@@ -916,6 +919,8 @@ export const DEFAULT_HOTKEYS: HotkeyConfig = {
   // F4 — instant camera-wide / panic. Unused elsewhere (F5–F10 are taken above).
   cameraGoHome: 'F4',
   autoDirector: 'F3',
+  // Stage screen: animation <-> live camera (does not touch the recording).
+  screenFlip: 'F2',
 }
 
 // ── Stream Deck plugin installer status ──────────────────────────────────────
@@ -1198,6 +1203,10 @@ export const IPC = {
   CAMERA_SET_AI_ENABLE: 'camera:set-ai-enable', // master AI tracking on/off (interlock + toggle)
   CAMERA_TOGGLE_TRACKING: 'camera:toggle-tracking',
   CAMERA_STEP_TRACKING_ZOOM: 'camera:step-tracking-zoom',
+  CAMERA_UNDER_OBS_DOCK: 'camera:under-obs-dock',
+  SETTINGS_ACTIVE_CAMERA: 'settings:active-camera',
+  SETTINGS_CAMERA_HOSTS: 'settings:camera-hosts',
+  SCREEN_CHANGE: 'screen:change',
   CAMERA_GET_STATE: 'camera:get-state',         // live gimbal/zoom readout (never throws)
   CAMERA_DISCOVER: 'camera:discover',           // scan local subnets for the OBSBOT → auto-set cameraHost
   CAMERA_APPLY_CURRENT: 'camera:apply-current', // re-apply current routine framing (AUTO-enable → real tracking)
@@ -1345,13 +1354,13 @@ export interface WsStateMessage {
   // (record confirm, in-flight move, active-camera highlight). Optional so old
   // clients that don't know the block keep working unchanged.
   camera?: {
-    activeCam: 1 | 2
+    activeCam: 1 | 2 | 3
     recording: boolean
     replayingMoveId: number | null
     sweepRunning: boolean
     cycling?: boolean // "Cycle shots" looping saved moves until stopped
     bounceRunning: boolean
-    recalling?: { cam: 1 | 2; slot: number } | null // last preset recall, until it has had time to arrive
+    recalling?: { cam: 1 | 2 | 3; slot: number } | null // last preset recall, until it has had time to arrive
   }
   health?: ShowHealth
   voice?: VoiceStatus
@@ -1371,7 +1380,7 @@ export interface ShowHealth {
   recording: boolean
   recTimecode: string
   streaming: boolean
-  cams: { 1: boolean | null; 2: boolean | null }
+  cams: { 1: boolean | null; 2: boolean | null; 3: boolean | null }
   alerts: ShowAlert[]
 }
 

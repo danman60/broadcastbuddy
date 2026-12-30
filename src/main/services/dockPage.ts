@@ -186,7 +186,7 @@ export function buildDockHTML(wsPort: number, embeddedNonce?: string): string {
       if (photo === 'waiting') c.push(chip('4K PHOTOS WAITING'));
       if (photo === 'interrupted') c.push(chip('4K PHOTOS INTERRUPTED', 'bad'));
       if (photo === 'low-storage') c.push(chip('4K PHOTOS PAUSED · LOW DISK', 'bad'));
-      [1, 2].forEach(function (n) {
+      [1, 2, 3].forEach(function (n) {
         var v = h.cams ? h.cams[n] : null;
         if (v !== null && v !== undefined) c.push(chip('CAM' + n, v ? 'ok' : 'bad'));
       });

@@ -14,8 +14,9 @@
  *   buttons: 0 A · 1 B · 2 X · 3 Y · 4 LB · 5 RB · 6 LT · 7 RT · 8 Back · 9 Start
  *            10 LS · 11 RS · 12 Up · 13 Down · 14 Left · 15 Right · 16 Guide
  *
- * Single camera: both sticks pan, left stick Y tilts, and right stick Y zooms.
- * Start toggles Auto, LB/RB step Auto Zoom tighter/wider, and A/B/X/Y control presets 1–4.
+ * One camera in hand (single camera, or any count under the OBS dock): both sticks pan, left stick Y
+ * tilts, right stick Y zooms. Start toggles Auto, LB/RB step Auto Zoom, A/B/X/Y control presets 1–4.
+ * D-pad Left/Up/Right picks camera 1/2/3, D-pad Down sends it to the stage screen, View flips the screen.
  * The OBS dock supports press-and-hold saves, and vertical tilt can be inverted.
  *
  * Dual camera mapping (both active):
@@ -70,6 +71,12 @@ const ZOOM_OUT_SPEED = 2 // bumper hold — constant slow pull-out
 const TRACKING_SPEED_MODES = 6 // 0–5
 
 export interface GamepadCallbacks {
+  /** One-camera mode: D-pad Left/Up/Right picks which camera the pad drives. */
+  onSelectCamera: (camera: 1 | 2 | 3) => void
+  /** One-camera mode: D-pad Down puts the camera in hand on the stage screen. */
+  onScreenCamera: (camera: 1 | 2 | 3) => void
+  /** One-camera mode: View flips the stage screen between animation and live camera. */
+  onScreenFlip: () => void
   /** Recall stored preset n (1-based). */
   onRecallPreset: (n: number) => void
   /** Go to Home (safe wide). */
@@ -85,7 +92,7 @@ export interface GamepadCallbacks {
   /** Interlock latched manual (a stick deflection forced AI off) — global UI latch. */
   onManualLatched: () => void
   /** Per-camera interlock latch: that stick's first deflection forced that camera's AI off. */
-  onManualLatchedFor: (cam: 1 | 2) => void
+  onManualLatchedFor: (cam: 1 | 2 | 3) => void
   /** Replay a recorded shot (assignable buttons). */
   onReplayMove: (id: number) => void
   /** Start/stop cycling through every recorded shot. */
@@ -241,6 +248,17 @@ export class GamepadController {
     window.removeEventListener('gamepadconnected', this.onConnected)
     window.removeEventListener('gamepaddisconnected', this.onDisconnected)
     control.stopAllNow()
+  }
+
+  private target: 1 | 2 | 3 = 1
+  /** Which camera the one-camera mapping drives. Stops the camera being let go of. */
+  setTarget(camera: 1 | 2 | 3): void {
+    if (camera === this.target) return
+    this.finishPresetPress('cancel')
+    control.setGimbalFor(this.target, 0, 0)
+    control.setZoomFor(this.target, null)
+    this.target = camera
+    this.latched1 = false
   }
 
   private singlePtz = false
@@ -431,11 +449,12 @@ export class GamepadController {
     const moving1 = yaw1 !== 0 || pitch1 !== 0
     const moving2 = yaw2 !== 0 || pitch2 !== 0
 
+    const first = this.singlePtz ? this.target : 1
     if (moving1 && !this.latched1) {
       this.latched1 = true
-      rumble(pad, 80, 0.4, 0.7) // felt confirm: Cam 1 AI is now OFF (manual)
-      void window.api.cameraSetAiEnableFor({ camera: 1, on: false })
-      this.cb.onManualLatchedFor(1)
+      rumble(pad, 80, 0.4, 0.7) // felt confirm: tracking is now OFF (manual)
+      void window.api.cameraSetAiEnableFor({ camera: first, on: false })
+      this.cb.onManualLatchedFor(first)
     } else if (!moving1) {
       this.latched1 = false
     }
@@ -456,8 +475,8 @@ export class GamepadController {
     }
 
     // ── Write per-camera desiredState every frame (cameraControl flushes both) ──
-    control.setGimbalFor(1, yaw1, pitch1)
-    control.setGimbalFor(2, yaw2, pitch2)
+    control.setGimbalFor(first, yaw1, pitch1)
+    if (!this.singlePtz) control.setGimbalFor(2, yaw2, pitch2)
 
     // ── HOLD-to-zoom: trigger = velocity-dependent zoom IN, bumper = slow zoom
     // OUT. Written to the per-camera desiredState every frame — cameraControl's
@@ -477,8 +496,7 @@ export class GamepadController {
       const zoom = applyDeadzoneExpo(0, ry, this.cfg.deadzone, this.cfg.expo).y
       const limit = custom?.zoom ?? ZOOM_IN_MAX_SPEED
       const speed = Math.min(limit, Math.ceil(Math.abs(zoom) * limit))
-      control.setZoomFor(1, speed ? { dir: zoom < 0 ? 'in' : 'out', speed } : null)
-      control.setZoomFor(2, null)
+      control.setZoomFor(first, speed ? { dir: zoom < 0 ? 'in' : 'out', speed } : null)
     } else {
       zoomFor(1, analog(6), pressed(4)) // LT / LB → camera 1
       zoomFor(2, analog(7), pressed(5)) // RT / RB → camera 2
@@ -503,6 +521,10 @@ export class GamepadController {
       if (!edge) continue
       if (this.singlePtz) {
         if (b.index === 9) this.runAction(b.def, pad)
+        const picked = ({ 14: 1, 12: 2, 15: 3 } as const)[b.index as 12 | 14 | 15]
+        if (picked) { rumble(pad, 60, 0.3, 0.5); this.cb.onSelectCamera(picked) }
+        if (b.index === 13) { rumble(pad, 100, 0.6, 0.6); this.cb.onScreenCamera(this.target) }
+        if (b.index === 8) { rumbleDouble(pad); this.cb.onScreenFlip() }
       } else {
         this.runAction(this.buttonMap[b.index] ?? b.def, pad)
       }

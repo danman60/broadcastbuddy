@@ -51,7 +51,7 @@ let cycling = false // "Cycle shots": play every saved move in order, looping, u
 let replayGen = 0 // bumped on every replay/cancel so a pending start-pose wait can't start a stale move
 // Cameras the CURRENT replay has already sent commands to — cancelReplay must
 // stop these, or a cleared end-timer strands a gimbal panning at velocity.
-let replayUsedCameras = new Set<1 | 2>()
+let replayUsedCameras = new Set<1 | 2 | 3>()
 
 // Notified after the saved-move list changes (so the voice grammar can rebuild).
 // Registered from index.ts to avoid a shotRecorder↔voiceDirector import cycle.
@@ -171,7 +171,7 @@ export function replayMove(moveId: number, fromCycle = false): void {
   stopReplay() // only one replay at a time
   replayingId = moveId
   setCommandSinkSuppressed(true) // don't re-record our own replay
-  const usedCameras = new Set<1 | 2>()
+  const usedCameras = new Set<1 | 2 | 3>()
   replayUsedCameras = usedCameras
   // Snap to the recorded start pose first (AI off so the tracker doesn't pull away), wait until the
   // camera reports it has ARRIVED (a fixed 1.5 s started the move mid-travel), then run the move.

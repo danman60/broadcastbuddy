@@ -225,9 +225,11 @@ function handleCommand(action: string, data?: Record<string, unknown>): void {
       abortCameraMoves()
       stopBounce(1)
       stopBounce(2)
+      stopBounce(3)
       shotCancelReplay()
       stopAllCameraMotionFor(1)
       stopAllCameraMotionFor(2)
+      stopAllCameraMotionFor(3)
       break
     }
     case 'cameraLoop': {
@@ -253,10 +255,11 @@ function handleCommand(action: string, data?: Record<string, unknown>): void {
       // {on:false} or a repeat press while running stops it; otherwise
       // {camera?, preset?, yaw?, pitch?, legSec?, easeSec?} starts one on the
       // active (or given) camera. All params optional with slow-pan defaults.
-      const cam: 1 | 2 = Number(data?.camera) === 2 ? 2 : Number(data?.camera) === 1 ? 1 : getActiveCameraId()
+      const cam = [1, 2, 3].includes(Number(data?.camera)) ? Number(data?.camera) as 1 | 2 | 3 : getActiveCameraId()
       if (data?.on === false || isBounceRunning()) {
         stopBounce(1)
         stopBounce(2)
+        stopBounce(3)
         break
       }
       startBounce({
@@ -273,7 +276,7 @@ function handleCommand(action: string, data?: Record<string, unknown>): void {
       // Multi-cam: choose which PTZ (1|2) the camera controls/Xbox/deck drive. All
       // subsequent camera commands route to this active camera. No-op for bad ids.
       const id = Number(data?.id)
-      if (id === 1 || id === 2) setActiveCamera(id)
+      if (id === 1 || id === 2 || id === 3) setActiveCamera(id)
       break
     }
     case 'cameraSlowZoom': {

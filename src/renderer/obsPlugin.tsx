@@ -11,6 +11,8 @@ import type { Tail2ExposureCompensation, Tail2Image, Tail2ImageChange } from '..
 import { DockExposureSlider, DockImageControls } from './components/DockImageControls'
 import { DockCameraAudio } from './components/DockCameraAudio'
 import { DockStreamPreset } from './components/DockStreamPreset'
+import { DockScreen } from './components/DockScreen'
+import { CAMERA_IDS, type CameraId, type ScreenChange, type ScreenStatus } from '../shared/screenShow'
 import { viewerIssues } from './lib/viewerIssues'
 import {
   photoCaptureLabel, StationCaptureSettingsFields, useStationCapture, type StationCaptureSettingsClient,
@@ -44,6 +46,101 @@ const requestExposure = (ev?: number) => control<Tail2ExposureCompensation>('cam
 const readCameraPeak = () => control<number | null>('camera-audio-peak')
 const requestCameraVolume = (volume?: number) => control<number>('camera-audio-volume', { volume })
 const requestStreamPreset = (mode?: StreamPreset, profileRevision?: number) => control<StreamPresetStatus>('stream-preset', { mode, profileRevision })
+
+const requestScreen = (change?: ScreenChange) => control<ScreenStatus | null>('screen', { change })
+
+type CameraEntry = { id: CameraId; host: string; live: boolean; saving: boolean; card: 'recording' | 'refused' | null; error?: string }
+type CameraList = { selected: CameraId; cameras: CameraEntry[] }
+
+function useCameras() {
+  const [list, setList] = useState<CameraList | null>(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    let mounted = true
+    let timer: ReturnType<typeof setTimeout>
+    async function refresh(): Promise<void> {
+      const next = await control<CameraList>('cameras').catch(() => null)
+      if (!mounted) return
+      if (next) setList(next)
+      timer = setTimeout(() => void refresh(), 1_000)
+    }
+    void refresh()
+    return () => { mounted = false; clearTimeout(timer) }
+  }, [])
+  async function select(camera: CameraId): Promise<void> {
+    setError('')
+    try { setList(await control<CameraList>('cameras', { camera })) }
+    catch (failure) { setError((failure as Error).message) }
+  }
+  return { list, error, select }
+}
+
+/** Which camera the controls below (and the gamepad) drive. Hidden with a single camera. */
+function CameraSelect({ cameras }: { cameras: ReturnType<typeof useCameras> }) {
+  const set = cameras.list?.cameras.filter((camera) => camera.host) ?? []
+  if (set.length < 2) return null
+  return (
+    <div className="dock-screen-cameras dock-camera-select" role="group" aria-label="Camera being controlled">
+      <span>Control</span>
+      {set.map((camera) => (
+        <button key={camera.id} type="button" className="dock-key" aria-pressed={cameras.list?.selected === camera.id}
+          aria-label={'Control camera ' + camera.id} onClick={() => void cameras.select(camera.id)}>{camera.id}</button>
+      ))}
+    </div>
+  )
+}
+
+/** Files and card recording per camera, only worth a line when something is recording or wrong. */
+function CameraFeeds({ cameras }: { cameras: ReturnType<typeof useCameras> }) {
+  const lines = (cameras.list?.cameras ?? []).filter((camera) => camera.host).flatMap((camera) => [
+    camera.saving ? `Camera ${camera.id}: saving its own file` : '',
+    camera.card === 'recording' ? `Camera ${camera.id}: card recording` : '',
+    camera.card === 'refused' ? `Camera ${camera.id}: CARD NOT RECORDING` : '',
+    camera.id > 1 && camera.error ? `Camera ${camera.id}: ${camera.live ? camera.error : 'no picture'}` : '',
+  ]).filter(Boolean)
+  if (!lines.length && !cameras.error) return null
+  return <ul className="dock-camera-feeds" aria-label="Camera recording">
+    {lines.map((line) => <li key={line} data-bad={/NOT|no picture|Disk|Could not/.test(line)}>{line}</li>)}
+    {cameras.error && <li data-bad="true">{cameras.error}</li>}
+  </ul>
+}
+
+function CameraHostFields({ notify }: { notify: (message: string) => void }) {
+  const [hosts, setHosts] = useState<Record<CameraId, string>>({ 1: '', 2: '', 3: '' })
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    for (const camera of CAMERA_IDS) {
+      void control<string>('camera-host', { camera }).then((host) => setHosts((all) => ({ ...all, [camera]: host })),
+        (failure: Error) => notify(failure.message))
+    }
+  }, [notify])
+  async function run(camera: CameraId, find: boolean): Promise<void> {
+    setBusy(true)
+    notify(find ? `Looking for camera ${camera}…` : '')
+    try {
+      const host = find ? await control<string>('camera-find', { camera }) : hosts[camera]
+      const saved = await control<string>('camera-host', { camera, host })
+      setHosts((all) => ({ ...all, [camera]: saved }))
+      notify(saved ? `Camera ${camera} is ${saved}.` : `Camera ${camera} removed.`)
+    } catch (failure) {
+      notify((failure as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return <>{CAMERA_IDS.map((camera) => (
+    <form key={camera} className="dock-settings-form" onSubmit={(event) => { event.preventDefault(); void run(camera, false) }}>
+      <label className="settings-field">Camera {camera} address
+        <input value={hosts[camera]} required={camera === 1} placeholder={camera === 1 ? undefined : 'Not used'}
+          onChange={(event) => setHosts({ ...hosts, [camera]: event.target.value })} />
+      </label>
+      <div className="dock-buttons">
+        <button type="submit" className="dock-key" disabled={busy}>Save camera {camera}</button>
+        <button type="button" className="dock-key" disabled={busy} onClick={() => void run(camera, true)}>Find camera {camera}</button>
+      </div>
+    </form>
+  ))}</>
+}
 
 const client: StationCaptureSettingsClient = {
   stationStatus: () => control('status'),
@@ -570,6 +667,9 @@ function XboxControllerGuide() {
         <dt>Menu / Start</dt><dd>Toggle Auto tracking.</dd>
         <dt>LB / RB</dt><dd>Step Auto Zoom tighter or wider.</dd>
         <dt>Presets</dt><dd>Tap A, B, X or Y to recall presets 1–4. Hold for 2 seconds to save the current framing.</dd>
+        <dt>D-pad Left / Up / Right</dt><dd>Control camera 1, 2 or 3.</dd>
+        <dt>D-pad Down</dt><dd>Put that camera on the stage screen.</dd>
+        <dt>View / Back</dt><dd>Stage screen: animation or live camera.</dd>
       </dl>
       <p>On a Logitech F310, turn Mode off if the left stick acts like the D-pad.</p>
     </div>
@@ -671,9 +771,9 @@ function MovementSpeeds() {
 
 function ObsPlugin() {
   const capture = useStationCapture(client)
+  const cameras = useCameras()
   const eventMonitor = useDockEvent()
   const { status, statusError, writing, notice: captureNotice } = capture
-  const [host, setHost] = useState('')
   const [notice, setNotice] = useState('')
   const [settingsNotice, setSettingsNotice] = useState('')
   const [busy, setBusy] = useState(false)
@@ -695,7 +795,6 @@ function ObsPlugin() {
   const presetStatus = presetHold.feedback
 
   useEffect(() => {
-    void control<string>('camera-host').then(setHost, (error: Error) => setSettingsNotice(error.message))
     const readInvert = (): void => {
       void control<boolean>('camera-invert-y').then(setInverted, (error: Error) => setNotice(error.message))
     }
@@ -799,6 +898,7 @@ function ObsPlugin() {
         <button type="button" className="dock-icon" aria-label="Camera and capture settings" aria-haspopup="dialog"
           onClick={() => settingsDialog.current?.showModal()}><Icon name="gear" /></button>
       </header>
+      <DockScreen request={requestScreen} />
       <div className="dock-tabs" role="tablist" aria-label="BroadcastBuddy" onKeyDown={moveTabs}>
         <button type="button" id="camera-tab" ref={cameraTab} role="tab" aria-selected={activeTab === 'camera'}
           aria-controls="camera-panel" tabIndex={activeTab === 'camera' ? 0 : -1} onClick={() => setActiveTab('camera')}>
@@ -828,6 +928,8 @@ function ObsPlugin() {
       </div>
       <div id="camera-panel" role="tabpanel" aria-labelledby="camera-tab" hidden={activeTab !== 'camera'}>
         <section className="dock-section" aria-label="Camera controls">
+          <CameraSelect cameras={cameras} />
+          <CameraFeeds cameras={cameras} />
           <div className="dock-buttons dock-camera-actions">
             <button type="button" className="dock-key" disabled={busy}
               onClick={() => void act(() => control('camera-home'), 'Home requested.')}><Icon name="home" />Home</button>
@@ -877,20 +979,14 @@ function ObsPlugin() {
         {imageOpen && <DockImageControls request={requestCameraImage} />}
       </DockDialog>
       <DockDialog id="dock-camera-settings" title="Camera & capture" dialog={settingsDialog}>
-        <form className="dock-settings-form" onSubmit={(event) => {
-          event.preventDefault()
-          void act(async () => setHost(await control<string>('camera-host', { host })), 'Camera host saved.', setSettingsNotice)
-        }}>
-          <label className="settings-field">PTZ camera host
-            <input value={host} onChange={(event) => setHost(event.target.value)} required />
-          </label>
-          <button type="submit" className="dock-key" disabled={busy}>Save camera host</button>
+        <CameraHostFields notify={setSettingsNotice} />
+        <div className="dock-settings-form">
           <button type="button" className="dock-key" disabled={busy} onClick={() => void act(
             () => control('obs-source'), 'Camera source available in the OBS program scene.', setSettingsNotice
           )}>Add camera to OBS scene</button>
           <button type="button" className="dock-key" disabled={busy}
             onClick={() => void act(() => control('open-companion'), '', setSettingsNotice)}>More BroadcastBuddy controls</button>
-        </form>
+        </div>
         {writing && <p className="dock-empty">Capture settings unlock after recording and flip book processing finish.</p>}
         <div className="station-capture dock-settings-capture">
           <StationCaptureSettingsFields client={client} capture={capture} />
