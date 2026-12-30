@@ -3,6 +3,7 @@ import {
   type CameraId, type ScreenChange, type ScreenStatus,
 } from '../../shared/screenShow'
 import * as obs from './obsConnection'
+import * as settings from './settings'
 
 type Item = { sceneItemId: number; sourceName: string; sceneItemEnabled: boolean }
 type Monitor = { monitorIndex: number; monitorName: string; monitorWidth: number; monitorHeight: number }
@@ -36,7 +37,11 @@ async function read() {
 export async function screenStatus(): Promise<ScreenStatus | null> {
   const found = await read()
   if (!found) return null
-  const { program, animation, cameras } = found
+  const { program, animation } = found
+  // A "Show Cam n" source is fed only when camera n has an address. Without one it is black, not a camera:
+  // no button for it, and recording it raises the dock's "not a camera" warning.
+  const cameras = found.cameras.filter(({ id, item }) =>
+    item.sourceName !== `Show Cam ${id}` || Boolean(settings.get(id === 3 ? 'cameraHost3' : 'cameraHost2')))
   const [{ videoShowing }, { monitors }] = await Promise.all([
     obs.sendRequest('GetSourceActive', { sourceName: SCREEN_SCENE }) as Promise<{ videoShowing: boolean }>,
     obs.sendRequest('GetMonitorList') as Promise<{ monitors: Monitor[] }>,
