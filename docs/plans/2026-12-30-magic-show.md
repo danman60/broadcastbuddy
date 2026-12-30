@@ -50,7 +50,7 @@ sometimes and have live video up on the screen and need the recording that I mak
   (launch through a desktop-session scheduled task instead).
 - Open: real cameras, tablet tap, HDMI display order (projectors are saved by monitor number), board audio, delete of Dec 13 files, on-site sheet update.
 
-## Tablet tap-to-switch, Wed Dec 30 (5:55-6:15 PM)
+## Tablet tap-to-switch, Wed Dec 30 (5:55-6:02 PM)
 - Past failures (2026-10-30): firewall on a Public network, tablet pointed at an old DART address, decoder jam joining mid-stream.
 - Checked on DART from SPY over the same LAN: discovery (UDP 5002) answers with 192.168.18.67; taps (UDP 5001) have an allow rule for any profile.
 - Found: TCP 19081 / 8766 were blocked for the plugin companion (old rule covers the Program Files path only). Added rule

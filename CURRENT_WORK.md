@@ -6,7 +6,7 @@ Stage screen / clean recording, three Tail 2 cameras, pad and F2 built and prove
 DART installed and set up 2026-12-30 (backup `C:\\Users\\User\\bb-backup-2026-12-30`). Next: real cameras, tablet tap, HDMI display
 order, board audio, sheet update (`docs/2026-12-31-onsite-sheet.html`). Plan: `docs/plans/2026-12-30-magic-show.md`. Open: delete DART's Dec 13 4K originals
 (188 GB) needs Daniel's OK; 119 GB free on 2026-12-30.
-- Wed 6:15 PM: tablet path checked from the LAN; added DART firewall rule (TCP 19081/8766, LocalSubnet); tap + picture unverified until DART is unlocked and the tablet connects.
+- Wed 6:00 PM: tablet path checked from the LAN; added DART firewall rule (TCP 19081/8766, LocalSubnet); tap + picture unverified until DART is unlocked and the tablet connects.
 
 ## 2026-12-15 — 7 Attitudes festive logo
 
