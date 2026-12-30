@@ -24,7 +24,7 @@ A fullscreen projector pointed at its own scene ("SCREEN": animation layer above
 - Station: 6 ft table by the mixing board, stereo XLR and power from the board, **HDMI from the station to the onstage screen**.
 - Christian's Tail 2 sits on a tripod at the side of the stage for close-ups. An HDMI line from there to the station was asked for on Dec 7 and Dec 28; no answer in Gmail as of today. Plan for the network path (RTSP) and treat HDMI as the bonus. He does not think his has the paid NDI upgrade. He brings his own SD card and tripod.
 - He uses his own wireless headset mic (Shure GLXD4+, 2.4 and 5.8 GHz). Check our Wi-Fi channel plan against that.
-- Dec 7 plan with Christian: "the background animation thing up and cutting to the camera occasionally", and his poster on screen as people walk in. The poster has not arrived by email.
+- Dec 7 plan with Christian: "the background animation thing up and cutting to the camera occasionally", and his poster on screen as people walk in. The poster has not arrived by email. (Correction Dec 30: it arrived Dec 9 from Jeff Russo; saved as assets/show-poster-jeff-dec9.pdf; it spells the name "Masica" and lists 9:20 PM.)
 - No human camera operator is planned; Daniel runs it alone from the station.
 
 ## Files

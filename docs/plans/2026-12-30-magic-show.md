@@ -60,3 +60,4 @@ sometimes and have live video up on the screen and need the recording that I mak
 - Known: the first discovery request from a new tablet address gets no reply (cast restarts and closes the socket); the next one does.
 
 Wed evening: network is his router with a phone USB-tethered for internet; DART, tablet and cameras 2/3 on Wi-Fi; camera 1 stays on USB.
+Poster walk-in still: assets/walkin-poster-1920x1080.png (also in DART MagicShow/assets). NOT in OBS: waits for Daniel's pick (poster misspells Mascia as "Masica"; Christian's choice unconfirmed).
