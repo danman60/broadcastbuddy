@@ -24,27 +24,27 @@
 <main>
 <h1>Magic show, Thu Dec 31</h1>
 <p>Sanderson. Load-in 5:00, doors 8:30, set 9:15.</p>
-<p class="draft">Draft of Wed 6:00 PM. Real cameras, tablet, HDMI screen and board sound are not tested yet.</p>
+<p class="draft">Draft of Wed 6:09 PM. Real cameras, tablet, HDMI screen and board sound are not tested yet.</p>
 
 <h2>Pack before 4:05</h2>
 <ul>
-  <li>DART and its power brick. Router and its power.</li>
+  <li>DART and its power brick. Router and its power. Phone and a USB cable for the router.</li>
   <li>2 Tail 2 cameras, SD card in each, power.</li>
-  <li>USB cable for camera 1. Network cables for cameras 2 and 3; camera 2's must reach the side of the stage.</li>
-  <li>USB-to-Ethernet adapter for DART (it has no cable port). Without one, use the router's 5 GHz Wi-Fi.</li>
+  <li>USB cable for camera 1. Cameras 2 and 3 go on Wi-Fi.</li>
   <li>Long HDMI. Board sound box and XLR. Tablet and charger. Controller.</li>
 </ul>
 
 <h2>Plug in, in this order</h2>
 <ol>
-  <li>Router on.</li>
+  <li>Router on. Phone into its USB port, USB tethering on.</li>
   <li>Camera 1 (back of house, zoom): USB to DART.</li>
-  <li>Camera 2 (side of stage): network cable to router.</li>
-  <li>DART onto the same router, power plugged in, lid open.</li>
+  <li>Camera 2 (side of stage): power on, and in the OBSBOT app join it to the router's <b>5 GHz</b> Wi-Fi. You can do this at home.</li>
+  <li>DART on the router's 5 GHz Wi-Fi, power plugged in, lid open.</li>
   <li>HDMI to the stage screen <b>before opening OBS</b>. Press Windows+P, choose <b>Extend</b>.</li>
   <li>Board sound box to DART.</li>
   <li>Open OBS. A "Plugin Errors" box is normal: press Dismiss.</li>
   <li>In OBS, on the <b>Board sound</b> bar, open Properties and pick that box. Until you do, it is the laptop microphone.</li>
+  <li>In the BroadcastBuddy panel press the gear, then <b>Find camera 2</b>.</li>
   <li>Tablet on the same router. Open the tablet app and tap the card that says <b>BroadcastBuddy Found</b>, <b>DART at …</b> (give it a few seconds). Do not use an old typed address.</li>
 </ol>
 
@@ -73,7 +73,7 @@
 
 <h2>Christian's camera (camera 3)</h2>
 <ol>
-  <li>Network cable to your router, power on.</li>
+  <li>Power on. In the OBSBOT app, join it to your router's <b>5 GHz</b> Wi-Fi.</li>
   <li>In the BroadcastBuddy panel press the gear, then <b>Find camera 3</b>.</li>
   <li>It should name an address. Cameras 1 and 2 are not touched.</li>
 </ol>
@@ -88,7 +88,9 @@
   <dt>Tablet: no picture or taps do nothing</dt>
   <dd>Check DART is unlocked. Close the tablet app, open it, tap the DART card again. Still dead: press <b>Record 1 2 3</b> in the panel, which does the same job. Do not restart OBS during the set.</dd>
   <dt>A camera</dt>
-  <dd>Press another Screen and Record number. It reconnects on its own; check its cable and power.</dd>
+  <dd>Press another Screen and Record number. It reconnects on its own; check its power and Wi-Fi.</dd>
+  <dt>Camera 2 or 3 lags or stutters</dt>
+  <dd>Check it is on 5 GHz, not 2.4. On Oct 30 a camera on 2.4 lagged.</dd>
   <dt>Stage screen</dt>
   <dd>Replug HDMI. If the panel says "The stage screen is not open", press the new screen's button. Not VDD, not DISPLAY1.</dd>
   <dt>Wrong picture on the stage screen (a grid of cameras)</dt>

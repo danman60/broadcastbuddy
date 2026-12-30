@@ -58,3 +58,5 @@ sometimes and have live video up on the screen and need the recording that I mak
 - Tablet (Fire KFTRWI) last reported app 0.4.1 (8) on 2026-11-01; the mid-stream keyframe wait is in since version code 4.
 - Cast sends no picture packets while DART is locked (server up, no errors). Tap and picture still UNVERIFIED.
 - Known: the first discovery request from a new tablet address gets no reply (cast restarts and closes the socket); the next one does.
+
+Wed evening: network is his router with a phone USB-tethered for internet; DART, tablet and cameras 2/3 on Wi-Fi; camera 1 stays on USB.
