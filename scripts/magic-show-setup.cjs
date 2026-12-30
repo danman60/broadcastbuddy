@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Builds the SCREEN and REC Cam scenes in an OBS that is already open. Safe to run again.
 //   node scripts/magic-show-setup.cjs --url ws://HOST:PORT --password-file F --animation <path on the OBS machine>
-//        [--cam1 paced|<file|url>|source:Existing source name] [--cam2 ...] [--cam3 ...]
+//        [--cam1 paced|<file|url>|source:Existing source name] [--cam2 ...] [--cam3 ...] [--board DEVICE_ID] [--backup-mic DEVICE_ID]
 // Show station: --cam1 paced --cam2 udp://127.0.0.1:29802 --cam3 udp://127.0.0.1:29803
 const fs = require('node:fs')
 const { createHash } = require('node:crypto')
@@ -96,6 +96,26 @@ async function main() {
       await fill(scene, item.sceneItemId)
     }
   }
+
+  // Sound sits in every camera scene, so switching the recorded camera never drops it.
+  // Board feed on track 1, a safety microphone on track 2.
+  const sounds = [['Board sound', args.board, 1], ['Backup mic', args['backup-mic'], 2]].filter(([, device]) => device)
+  for (const [inputName, device, track] of sounds) {
+    const inputSettings = { device_id: device }
+    if (!(await inputNames()).includes(inputName)) {
+      await request('CreateInput', { sceneName: `REC Cam ${cameras[0]}`, inputName, inputKind: 'wasapi_input_capture', inputSettings })
+    } else await request('SetInputSettings', { inputName, inputSettings, overlay: true })
+    for (const n of cameras) {
+      if (!(await items(`REC Cam ${n}`)).some((i) => i.sourceName === inputName)) {
+        await request('CreateSceneItem', { sceneName: `REC Cam ${n}`, sourceName: inputName })
+      }
+    }
+    await request('SetInputMute', { inputName, inputMuted: false })
+    await request('SetInputAudioTracks', { inputName,
+      inputAudioTracks: Object.fromEntries([1, 2, 3, 4, 5, 6].map((t) => [t, t === track])) })
+    await request('SetInputAudioMonitorType', { inputName, monitorType: 'OBS_MONITORING_TYPE_NONE' })
+  }
+  if (sounds.length) await request('SetProfileParameter', { parameterCategory: 'AdvOut', parameterName: 'RecTracks', parameterValue: '3' })
 
   const animation = 'Screen Animation'
   const animationSettings = { is_local_file: true, local_file: args.animation, looping: true,
