@@ -132,3 +132,9 @@ Daniel 2026-12-30 7:02 PM: "No poster just our person". Walk-in = the Magic Masc
 
 - 402 files (201.85 GB, Dec 10-13) copied to SPY; all SHA-256 sums match DART's (`/mnt/sata/bulk/BroadcastBuddy/2026-12-13-dart-sha256/`, `2026-12-13-spy-sha256.txt`). The 59.5, 42.3 and 31.2 GB files play from SPY at three points each.
 - Deleted 306 videos from DART by name (Daniel: "yes you can delete from dart once verified"). Photos and index files kept. Free space 119 to 307 GB. The SPY copy is the only one.
+
+## Show-length recording, both cameras (Thu 5:08 to 6:13 AM ET, DART on the show router)
+- 65 min 1 s, 1920x1080 30 fps, 9.28 GiB. 12 cuts between camera 1 and 2 and 12 background flips. OBS skipped 1 frame in the whole run (minute 37). Both cameras gave new pictures at all 65 one-minute checks.
+- Room was empty: both sound tracks sit at -85 dB (laptop microphone), so this says nothing about sound.
+- Camera 1's card (62 GB) had room for 5402 s (90 min) of 4K30 afterwards. Test stopped the card after 1 minute to save space. Camera 2 still has no card and firmware 7.2.13.1.
+- DART did not come back to home Wi-Fi: my return step asked for the home network without disconnecting first, and after an hour Windows no longer listed it ("not available to connect"), same as the 9:40 PM failure on the way out. Daniel put it back at 10:07 AM. No crash, sleep or restart. No more remote hops; the WAN cable replaces them.
