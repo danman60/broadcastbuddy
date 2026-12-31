@@ -61,3 +61,4 @@ sometimes and have live video up on the screen and need the recording that I mak
 
 Wed evening: network is his router with a phone USB-tethered for internet; DART, tablet and cameras 2/3 on Wi-Fi; camera 1 stays on USB.
 Poster walk-in still: assets/walkin-poster-1920x1080.png (also in DART MagicShow/assets). NOT in OBS: waits for Daniel's pick (poster misspells Mascia as "Masica"; Christian's choice unconfirmed).
+Daniel 2026-12-30 7:02 PM: "No poster just our person". Walk-in = the Magic Mascia animation; poster still removed from DART.
