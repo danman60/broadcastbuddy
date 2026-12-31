@@ -158,7 +158,7 @@ interface ElectronAPI {
   cameraRecenter: () => Promise<{ ok: boolean }>
   cameraRecallPreset: (args: { n: number }) => Promise<{ ok: boolean }>
   cameraSavePreset: (args: { id: number; name?: string }) => Promise<{ ok: boolean }>
-  cameraDockPresetGesture: (preset: number, gesture: PresetGesture) => Promise<boolean>
+  cameraDockPresetGesture: (preset: number, gesture: PresetGesture, camera?: 1 | 2) => Promise<boolean>
   cameraDeletePreset: (args: { id: number }) => Promise<{ ok: boolean }>
   cameraSetAutoMode: (args: {
     on: boolean

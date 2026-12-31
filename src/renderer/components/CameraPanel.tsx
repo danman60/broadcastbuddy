@@ -342,13 +342,17 @@ function CameraPanelActive(): React.ReactElement {
     gamepadRef.current?.setButtonMap(xboxButtonMap)
   }, [xboxButtonMap])
 
-  // Under the OBS dock the pad always holds one camera at a time, however many are configured.
+  // Under the OBS dock the pad holds cameras 1 and 2 together, or one at a time if the operator says so.
   const [underDock, setUnderDock] = useState(false)
   useEffect(() => { void window.api.cameraUnderObsDock().then(setUnderDock) }, [])
   const singlePtz = underDock || !(settings?.cameraHost2 ?? '').trim()
   useEffect(() => {
     gamepadRef.current?.setSinglePtz(singlePtz)
   }, [singlePtz])
+  const pair = underDock && !!settings?.cameraHost?.trim() && !!settings.cameraHost2?.trim() && settings.xboxTwoCameras !== false
+  useEffect(() => {
+    gamepadRef.current?.setPair(pair)
+  }, [pair])
   const chosen = settings?.activeCameraId ?? 1
   const padCamera = (chosen === 2 && !settings?.cameraHost2?.trim()) || (chosen === 3 && !settings?.cameraHost3?.trim()) ? 1 : chosen
   useEffect(() => {

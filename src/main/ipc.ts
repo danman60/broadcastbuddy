@@ -1545,9 +1545,9 @@ export function registerIpcHandlers(hasObsDock = () => false): void {
     saveCameraPreset(args.id, args.name)
     return { ok: true }
   })
-  ipcMain.handle(IPC.CAMERA_DOCK_PRESET_GESTURE, async (_event, args: { preset: unknown; gesture: unknown }) => {
+  ipcMain.handle(IPC.CAMERA_DOCK_PRESET_GESTURE, async (_event, args: { preset: unknown; gesture: unknown; camera?: 1 | 2 }) => {
     if (!hasObsDock()) return false
-    await dockPresetGesture('gamepad', args.preset, args.gesture)
+    await dockPresetGesture('gamepad', args.preset, args.gesture, args.camera)
     return true
   })
 

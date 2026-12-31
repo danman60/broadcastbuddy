@@ -14,12 +14,16 @@
  *   buttons: 0 A · 1 B · 2 X · 3 Y · 4 LB · 5 RB · 6 LT · 7 RT · 8 Back · 9 Start
  *            10 LS · 11 RS · 12 Up · 13 Down · 14 Left · 15 Right · 16 Guide
  *
- * One camera in hand (single camera, or any count under the OBS dock): both sticks pan, left stick Y
+ * Two cameras under the OBS dock (cameras 1 and 2 set, "1 + 2" chosen): the left side is camera 1, the
+ * right side is camera 2. Each stick pans and tilts, LT/RT zoom in, LB/RB zoom out, D-pad and A/B/X/Y
+ * are presets 1–4 in matching positions (Down/A, Right/B, Left/X, Up/Y). View and Start as below.
+ *
+ * One camera in hand (single camera, or "One" chosen under the OBS dock): both sticks pan, left stick Y
  * tilts, right stick Y zooms. Start toggles Auto, LB/RB step Auto Zoom, A/B/X/Y control presets 1–4.
  * D-pad Left/Up/Right picks camera 1/2/3, D-pad Down sends it to the stage screen, View flips the screen.
  * The OBS dock supports press-and-hold saves, and vertical tilt can be inverted.
  *
- * Dual camera mapping (both active):
+ * Standalone dual camera mapping (both active, no OBS dock):
  *   - LEFT stick  → camera 1 pan/tilt (tilt inverted: stick-up = tilt-up).
  *   - RIGHT stick → camera 2 pan/tilt (tilt inverted: stick-up = tilt-up).
  *   - LT(6) HOLD → camera 1 zoom IN, velocity-dependent (light pull = crawl,
@@ -122,7 +126,14 @@ export const XBOX_BUTTONS: { index: number; name: string; def: string }[] = [
   { index: 11, name: 'Right stick click', def: 'axisLock' },
 ]
 
+// Dock two-camera mode: button index → [camera, preset]. Same position on each side = same preset.
+const PAIR_PRESETS: Record<number, [1 | 2, number]> = {
+  13: [1, 1], 15: [1, 2], 14: [1, 3], 12: [1, 4],
+  0: [2, 1], 1: [2, 2], 2: [2, 3], 3: [2, 4],
+}
+
 interface PresetPress {
+  camera?: 1 | 2
   preset: number
   ready: Promise<boolean>
   startedAt: number | null
@@ -267,9 +278,20 @@ export class GamepadController {
     this.singlePtz = on
   }
 
-  private startPresetPress(preset: number, pad: Gamepad): void {
-    const ready = window.api.cameraDockPresetGesture(preset, 'hold')
-    const press: PresetPress = { preset, ready, startedAt: null, submitted: false, cancelled: false }
+  private pair = false
+  /** Dock two-camera mapping: left side drives camera 1, right side camera 2. */
+  setPair(on: boolean): void {
+    if (on === this.pair) return
+    this.finishPresetPress('cancel')
+    this.pair = on
+    this.latched1 = false
+    this.latched2 = false
+    control.stopAllNow() // a held stick must not leave the camera it was driving moving
+  }
+
+  private startPresetPress(preset: number, pad: Gamepad, camera?: 1 | 2): void {
+    const ready = window.api.cameraDockPresetGesture(preset, 'hold', camera)
+    const press: PresetPress = { camera, preset, ready, startedAt: null, submitted: false, cancelled: false }
     this.presetPress = press
     void ready.then((handled) => {
       if (press.cancelled) return
@@ -284,7 +306,7 @@ export class GamepadController {
     this.presetPress = null
     press.cancelled = gesture === 'cancel'
     if (press.submitted) return
-    void press.ready.then((handled) => handled && window.api.cameraDockPresetGesture(press.preset, gesture)).catch(() => undefined)
+    void press.ready.then((handled) => handled && window.api.cameraDockPresetGesture(press.preset, gesture, press.camera)).catch(() => undefined)
   }
 
   /** Operator's dual-camera button assignments. Missing entries use the default. */
@@ -422,6 +444,8 @@ export class GamepadController {
     const pressed = (i: number): boolean => !!btn(i)?.pressed
     const analog = (i: number): number => btn(i)?.value ?? 0
 
+    const pair = this.pair
+    const one = this.singlePtz && !pair
     const scale = this.cfg.maxSpeed ?? DEFAULT_STICK_MAX_SPEED
     const lock = this.cfg.axisLock ?? 'free'
     const custom = this.singlePtz ? this.cfg.singlePtzSpeeds : undefined
@@ -438,18 +462,18 @@ export class GamepadController {
     const rx = pad.axes[2] ?? 0
     const ry = pad.axes[3] ?? 0
     // In single-camera mode apply the right-stick deadzone separately to pan and zoom.
-    const rStick = applyDeadzoneExpo(rx, this.singlePtz ? 0 : ry, this.cfg.deadzone, this.cfg.expo)
-    const pan1 = this.singlePtz && Math.abs(rStick.x) > Math.abs(lStick.x) ? rStick.x : lStick.x
+    const rStick = applyDeadzoneExpo(rx, one ? 0 : ry, this.cfg.deadzone, this.cfg.expo)
+    const pan1 = one && Math.abs(rStick.x) > Math.abs(lStick.x) ? rStick.x : lStick.x
     const pan = custom ? scaleAxis(pan1, custom.pan) : pan1 * scale
     const yaw1 = lock === 'tilt' ? 0 : pan
-    const yaw2 = this.singlePtz || lock === 'tilt' ? 0 : rStick.x * scale
-    const pitch2 = this.singlePtz || lock === 'pan' ? 0 : -rStick.y * scale
+    const yaw2 = one || lock === 'tilt' ? 0 : custom ? scaleAxis(rStick.x, custom.pan) : rStick.x * scale
+    const pitch2 = one || lock === 'pan' ? 0 : tiltDirection * (custom ? scaleAxis(rStick.y, custom.tilt) : rStick.y * scale)
 
     // Disable tracking on the camera receiving its first manual move.
     const moving1 = yaw1 !== 0 || pitch1 !== 0
     const moving2 = yaw2 !== 0 || pitch2 !== 0
 
-    const first = this.singlePtz ? this.target : 1
+    const first = one ? this.target : 1
     if (moving1 && !this.latched1) {
       this.latched1 = true
       rumble(pad, 80, 0.4, 0.7) // felt confirm: tracking is now OFF (manual)
@@ -468,7 +492,9 @@ export class GamepadController {
     }
 
     // ── Global UI latch: any deflection drives the panel's manual-latch indicator. ──
-    if ((moving1 || moving2) && this.aiEnabled) {
+    // It switches Auto off on the panel's camera, so with two in hand only that camera's stick may do it.
+    const latches = pair ? (this.target === 1 && moving1) || (this.target === 2 && moving2) : moving1 || moving2
+    if (latches && this.aiEnabled) {
       this.aiEnabled = false
       void window.api.cameraSetAiEnable({ on: false })
       this.cb.onManualLatched()
@@ -476,23 +502,24 @@ export class GamepadController {
 
     // ── Write per-camera desiredState every frame (cameraControl flushes both) ──
     control.setGimbalFor(first, yaw1, pitch1)
-    if (!this.singlePtz) control.setGimbalFor(2, yaw2, pitch2)
+    if (!one) control.setGimbalFor(2, yaw2, pitch2)
 
     // ── HOLD-to-zoom: trigger = velocity-dependent zoom IN, bumper = slow zoom
     // OUT. Written to the per-camera desiredState every frame — cameraControl's
     // 10Hz flush dedupes and sends ONE crisp stop on release. Trigger wins if
     // both are held on the same side.
     const zoomFor = (cam: 1 | 2, trigger: number, bumperHeld: boolean): void => {
+      const limit = custom?.zoom ?? ZOOM_IN_MAX_SPEED
       if (trigger > ZOOM_TRIGGER_DEADZONE) {
-        const speed = Math.max(1, Math.min(ZOOM_IN_MAX_SPEED, Math.ceil(trigger * ZOOM_IN_MAX_SPEED)))
+        const speed = Math.max(1, Math.min(limit, Math.ceil(trigger * limit)))
         control.setZoomFor(cam, { dir: 'in', speed })
       } else if (bumperHeld) {
-        control.setZoomFor(cam, { dir: 'out', speed: ZOOM_OUT_SPEED })
+        control.setZoomFor(cam, { dir: 'out', speed: Math.min(ZOOM_OUT_SPEED, limit) })
       } else {
         control.setZoomFor(cam, null)
       }
     }
-    if (this.singlePtz) {
+    if (one) {
       const zoom = applyDeadzoneExpo(0, ry, this.cfg.deadzone, this.cfg.expo).y
       const limit = custom?.zoom ?? ZOOM_IN_MAX_SPEED
       const speed = Math.min(limit, Math.ceil(Math.abs(zoom) * limit))
@@ -505,15 +532,17 @@ export class GamepadController {
     for (const b of XBOX_BUTTONS) {
       const down = pressed(b.index)
       const edge = this.edgePress(b.index, down)
-      if (this.singlePtz && b.index < 4) {
-        const preset = b.index + 1
-        if (edge && !this.presetPress) this.startPresetPress(preset, pad)
+      const [camera, preset] = pair ? PAIR_PRESETS[b.index] ?? [] : [undefined, b.index < 4 ? b.index + 1 : undefined]
+      if (this.singlePtz && preset) {
+        if (edge && !this.presetPress) this.startPresetPress(preset, pad, camera)
+        // Both thumbs at once: only one hold is tracked, so the second press recalls straight away.
+        else if (edge && camera) void window.api.cameraRecallPresetFor({ camera, n: preset })
         const press = this.presetPress
-        if (press?.preset === preset) {
+        if (press?.preset === preset && press.camera === camera) {
           if (!down) this.finishPresetPress('recall')
           else if (!press.submitted && press.startedAt !== null && Date.now() - press.startedAt >= PRESET_HOLD_MS) {
             press.submitted = true
-            void window.api.cameraDockPresetGesture(preset, 'save').catch(() => undefined)
+            void window.api.cameraDockPresetGesture(preset, 'save', camera).catch(() => undefined)
           }
         }
         continue
@@ -521,6 +550,7 @@ export class GamepadController {
       if (!edge) continue
       if (this.singlePtz) {
         if (b.index === 9) this.runAction(b.def, pad)
+        // The D-pad never reaches here with two cameras in hand: it is camera 1's presets.
         const picked = ({ 14: 1, 12: 2, 15: 3 } as const)[b.index as 12 | 14 | 15]
         if (picked) { rumble(pad, 60, 0.3, 0.5); this.cb.onSelectCamera(picked) }
         if (b.index === 13) { rumble(pad, 100, 0.6, 0.6); this.cb.onScreenCamera(this.target) }
@@ -531,7 +561,7 @@ export class GamepadController {
     }
     const tighter = this.edgePress(4, pressed(4))
     const wider = this.edgePress(5, pressed(5))
-    if (this.singlePtz && tighter !== wider) {
+    if (one && tighter !== wider) {
       void window.api.cameraStepTrackingZoom(tighter ? -1 : 1).catch((error) => console.warn('[pad] Auto Zoom:', error.message))
     }
   }

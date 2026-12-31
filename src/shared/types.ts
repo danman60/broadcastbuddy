@@ -486,6 +486,7 @@ export interface AppSettings {
   cameraExpo?: number // gamepad expo curve strength (0–1). Default 0.6.
   autoDirector?: AutoDirectorConfig
   xboxButtonMap?: Record<string, string> // Xbox button index → action ('preset:3', 'move:2', 'none'…); unset = default map
+  xboxTwoCameras?: boolean // OBS dock: with cameras 1 and 2 set, one side of the pad each. Default true.
   xboxInvertVertical?: boolean // Reverse left-stick tilt when one PTZ is configured.
   xboxMotionSpeeds?: XboxMotionSpeeds | null // Single-camera dock overrides; null inherits the default speeds.
   cameraStickMaxSpeed?: number // gamepad max gimbal velocity at full deflection (1–178). Default 30.

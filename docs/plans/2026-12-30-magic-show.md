@@ -138,3 +138,10 @@ Daniel 2026-12-30 7:02 PM: "No poster just our person". Walk-in = the Magic Masc
 - Room was empty: both sound tracks sit at -85 dB (laptop microphone), so this says nothing about sound.
 - Camera 1's card (62 GB) had room for 5402 s (90 min) of 4K30 afterwards. Test stopped the card after 1 minute to save space. Camera 2 still has no card and firmware 7.2.13.1.
 - DART did not come back to home Wi-Fi: my return step asked for the home network without disconnecting first, and after an hour Windows no longer listed it ("not available to connect"), same as the 9:40 PM failure on the way out. Daniel put it back at 10:07 AM. No crash, sleep or restart. No more remote hops; the WAN cable replaces them.
+
+## Both cameras on one pad (Thu Dec 31)
+- Daniel 10:12 AM: "when I have two cameras plugged in I want to switch to the two camera mode which is the left stick and buttons control camera one the right stick And buttons control camera too". 10:17 AM: "I need to control both at the same time". Wednesday's dock build held one camera at a time.
+- Dock with cameras 1 and 2 set: left side = camera 1, right side = camera 2 (sticks, LT/LB and RT/RB zoom, D-pad and A/B/X/Y presets 1-4 with hold to save). View and Start unchanged. "Pad: 1 + 2 / One" in the panel; One is Wednesday's mapping and the way to camera 3.
+- Lost in 1 + 2: D-pad camera pick, D-pad Down to the stage screen, LB/RB Auto Zoom steps. The panel has all three.
+- Simulated pad, 31 checks pass, both modes and the standalone app. Not yet run on DART or the real cameras.
+- DART: build staged beside the old one; task "BB swap" puts it in when OBS is closed. Rollback: C:\Users\User\bb-rollback-2026-12-31.

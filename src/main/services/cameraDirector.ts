@@ -261,10 +261,10 @@ export async function readTail2Battery(): Promise<CameraBatteryStatus | null> {
   }
 }
 
-/** Dock controls (tracking, image, mic, presets) act on the selected camera; camera 1 unless changed. */
-export function selectedCameraSdkUrl(path: string): string | null {
+/** Dock controls (tracking, image, mic, presets) act on the selected camera; camera 1 unless changed or named. */
+export function selectedCameraSdkUrl(path: string, camera?: CameraId): string | null {
   const configured = settings.getAll()
-  const host = resolveCameraHost(configured)
+  const host = camera ? resolveCameraHostFor(camera, configured) : resolveCameraHost(configured)
   if (!host || !/^[a-z0-9][a-z0-9.-]{0,252}$/i.test(host)) return null
   return `http://${host}:${resolvePortForHost(host, configured)}/camera/sdk/${path}`
 }
@@ -396,8 +396,8 @@ export function cameraTrackingSpeed(next?: TrackingSpeed): Promise<TrackingSpeed
   })
 }
 
-export async function saveSelectedCameraPreset(preset: number): Promise<void> {
-  const url = selectedCameraSdkUrl('ptz/preset')
+export async function saveSelectedCameraPreset(preset: number, camera?: CameraId): Promise<void> {
+  const url = selectedCameraSdkUrl('ptz/preset', camera)
   if (!url) throw new Error('Connect the Tail 2 to save a preset.')
   const read = async () => {
     const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(2_000) })

@@ -34,6 +34,7 @@ const cameraHostKeys = { 1: 'cameraHost', 2: 'cameraHost2', 3: 'cameraHost3' } a
 
 function cameraList() {
   return {
+    pair: settings.get('xboxTwoCameras') !== false,
     selected: getActiveCameraId(),
     cameras: CAMERA_IDS.map((id) => ({ id, host: (settings.get(cameraHostKeys[id]) ?? '').trim(), ...cameraFeedStatus(id) })),
   }
@@ -287,7 +288,7 @@ export function startObsPluginDock(session: ObsPluginSession, showCompanion: () 
     const bearer = /^Bearer ([a-f0-9]{64})$/i.exec(req.get('Authorization') ?? '')?.[1]
     if (!valid(bearer)) { res.sendStatus(401); return }
     try {
-      const { config, id, frame, preset, gesture, host, inverted, speeds, zoom, eventId, streamId, image, mode, trackingSpeed, ev, volume, profileRevision, change, camera } = req.body ?? {}
+      const { config, id, frame, preset, gesture, host, inverted, speeds, zoom, eventId, streamId, image, mode, trackingSpeed, ev, volume, profileRevision, change, camera, pair } = req.body ?? {}
       let result: unknown = null
       switch (req.params.action) {
         case 'stream-preset': result = await streamPreset(mode, profileRevision); break
@@ -374,6 +375,12 @@ export function startObsPluginDock(session: ObsPluginSession, showCompanion: () 
             cancelDockPresetHold()
             setActiveCamera(camera)
           }
+          result = cameraList()
+          break
+        case 'camera-pair':
+          if (typeof pair !== 'boolean') throw new Error('Choose one camera or both.')
+          settings.set('xboxTwoCameras', pair)
+          sendToWindows(IPC.SETTINGS_CAMERA_HOSTS, null) // the pad's window re-reads its settings
           result = cameraList()
           break
         case 'camera-invert-y':

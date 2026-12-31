@@ -4,6 +4,7 @@ export const PRESET_HOLD_MS = 2_000
 export type PresetGesture = 'hold' | 'cancel' | 'recall' | 'save'
 
 export interface PresetFeedback {
+  camera?: 1 | 2 // set when the gamepad drives both cameras; otherwise the panel's camera
   preset: number
   phase: 'holding' | 'saving' | 'saved' | 'failed'
   at: number

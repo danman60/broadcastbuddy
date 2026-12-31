@@ -50,7 +50,7 @@ const requestStreamPreset = (mode?: StreamPreset, profileRevision?: number) => c
 const requestScreen = (change?: ScreenChange) => control<ScreenStatus | null>('screen', { change })
 
 type CameraEntry = { id: CameraId; host: string; live: boolean; saving: boolean; card: 'recording' | 'refused' | null; error?: string }
-type CameraList = { selected: CameraId; cameras: CameraEntry[] }
+type CameraList = { selected: CameraId; pair: boolean; cameras: CameraEntry[] }
 
 function useCameras() {
   const [list, setList] = useState<CameraList | null>(null)
@@ -72,7 +72,25 @@ function useCameras() {
     try { setList(await control<CameraList>('cameras', { camera })) }
     catch (failure) { setError((failure as Error).message) }
   }
-  return { list, error, select }
+  async function setPair(pair: boolean): Promise<void> {
+    setError('')
+    try { setList(await control<CameraList>('camera-pair', { pair })) }
+    catch (failure) { setError((failure as Error).message) }
+  }
+  const canPair = [1, 2].every((id) => list?.cameras.some((camera) => camera.id === id && camera.host))
+  return { list, error, select, setPair, canPair, pair: canPair && list?.pair === true }
+}
+
+/** Gamepad on cameras 1 and 2 together, or on the one picked under Control. */
+function GamepadCameras({ cameras }: { cameras: ReturnType<typeof useCameras> }) {
+  if (!cameras.canPair) return null
+  return (
+    <div className="dock-screen-cameras dock-camera-select" role="group" aria-label="Cameras on the gamepad">
+      <span>Pad</span>
+      <button type="button" className="dock-key" aria-pressed={cameras.pair} onClick={() => void cameras.setPair(true)}>1 + 2</button>
+      <button type="button" className="dock-key" aria-pressed={!cameras.pair} onClick={() => void cameras.setPair(false)}>One</button>
+    </div>
+  )
 }
 
 /** Which camera the controls below (and the gamepad) drive. Hidden with a single camera. */
@@ -651,7 +669,7 @@ function TrackingZoomMenu({ observedZoom, flash }: { observedZoom: TrackingZoom 
   )
 }
 
-function XboxControllerGuide() {
+function XboxControllerGuide({ pair }: { pair: boolean }) {
   return (
     <div className="obs-controller-guide">
       <div className="obs-controller-diagram" aria-hidden="true">
@@ -661,7 +679,15 @@ function XboxControllerGuide() {
         <kbd className="obs-menu-button">≡</kbd>
         {presets.map((button) => <kbd key={button} className="obs-face-button" data-button={button}>{button}</kbd>)}
       </div>
-      <dl>
+      {pair ? <dl>
+        <dt>Left stick / Right stick</dt><dd>Pan and tilt camera 1 / camera 2. Invert Y reverses both tilts.</dd>
+        <dt>LT / RT</dt><dd>Zoom in camera 1 / camera 2.</dd>
+        <dt>LB / RB</dt><dd>Zoom out camera 1 / camera 2.</dd>
+        <dt>D-pad</dt><dd>Camera 1 presets: Down 1, Right 2, Left 3, Up 4. Hold for 2 seconds to save.</dd>
+        <dt>A / B / X / Y</dt><dd>Camera 2 presets 1–4. Hold for 2 seconds to save.</dd>
+        <dt>Menu / Start</dt><dd>Toggle Auto tracking on the camera picked under Control.</dd>
+        <dt>View / Back</dt><dd>Stage screen: animation or live camera.</dd>
+      </dl> : <dl>
         <dt>Left stick</dt><dd>Pan and tilt. Invert Y reverses tilt.</dd>
         <dt>Right stick</dt><dd>Pan left or right. Push up to zoom in and down to zoom out.</dd>
         <dt>Menu / Start</dt><dd>Toggle Auto tracking.</dd>
@@ -670,7 +696,7 @@ function XboxControllerGuide() {
         <dt>D-pad Left / Up / Right</dt><dd>Control camera 1, 2 or 3.</dd>
         <dt>D-pad Down</dt><dd>Put that camera on the stage screen.</dd>
         <dt>View / Back</dt><dd>Stage screen: animation or live camera.</dd>
-      </dl>
+      </dl>}
       <p>On a Logitech F310, turn Mode off if the left stick acts like the D-pad.</p>
     </div>
   )
@@ -684,7 +710,7 @@ const motionAxes = [
 
 type MotionSettings = { speeds: XboxMotionSpeeds; defaults: XboxMotionSpeeds }
 
-function MovementSpeeds() {
+function MovementSpeeds({ pair }: { pair: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const revision = useRef(0)
   const saving = useRef<Promise<MotionSettings> | null>(null)
@@ -729,7 +755,8 @@ function MovementSpeeds() {
         <Icon name="sliders" />Speeds
       </button>
       <DockDialog id="dock-movement" title="Movement speeds" dialog={dialog}>
-        <p>Both sticks pan. The left stick tilts and the right stick zooms.</p>
+        <p>{pair ? 'Used for both cameras. Each stick pans and tilts its own camera and the triggers zoom.'
+          : 'Both sticks pan. The left stick tilts and the right stick zooms.'}</p>
         {settings && (
           <form onSubmit={(event) => {
             event.preventDefault()
@@ -846,7 +873,8 @@ function ObsPlugin() {
   }
 
   function presetButton(preset: number, button?: typeof presets[number]) {
-    const phase = presetStatus?.preset === preset ? presetStatus.phase : undefined
+    const phase = presetStatus?.preset === preset &&
+      (!presetStatus.camera || presetStatus.camera === cameras.list?.selected) ? presetStatus.phase : undefined
     return (
       <button key={preset} type="button" className="dock-key" disabled={busy}
         aria-label={`Preset ${preset}${button ? ', gamepad ' + button : ''}. Tap to recall, hold two seconds to save.`}
@@ -952,17 +980,18 @@ function ObsPlugin() {
           <div className="dock-keys" id="more-presets" hidden={!morePresets}>{[5, 6, 7, 8].map((preset) => presetButton(preset))}</div>
           <p className="dock-notice" role="status">{notice}</p>
           <p className="dock-notice dock-preset-notice" data-phase={presetStatus?.phase} role="status">
-            {presetHold.error || (presetStatus?.phase === 'saved' ? `Preset ${presetStatus.preset} saved.`
+            {presetHold.error || (presetStatus?.phase === 'saved' ? `${presetStatus.camera ? `Camera ${presetStatus.camera} preset` : 'Preset'} ${presetStatus.preset} saved.`
               : presetStatus?.phase === 'failed' ? `The Tail 2 did not confirm preset ${presetStatus.preset}.`
                 : presetStatus?.phase === 'saving' ? `Saving preset ${presetStatus.preset}…` : '')}
           </p>
         </section>
         <section className="dock-section" aria-label="Gamepad">
+          <GamepadCameras cameras={cameras} />
           <div className="dock-row dock-gamepad">
-            <MovementSpeeds />
+            <MovementSpeeds pair={cameras.pair} />
             <label className="dock-switch">
               Invert Y
-              <input type="checkbox" role="switch" aria-label="Invert Y (left-stick tilt)" checked={inverted ?? false}
+              <input type="checkbox" role="switch" aria-label="Invert Y (stick tilt)" checked={inverted ?? false}
                 disabled={inverted === null || savingInvert} onChange={(event) => void saveInvert(event.target.checked)} />
               <span aria-hidden="true" />
             </label>
@@ -973,7 +1002,7 @@ function ObsPlugin() {
       </div>
 
       <DockDialog id="dock-controller-guide" title="Controller guide" dialog={guideDialog}>
-        <XboxControllerGuide />
+        <XboxControllerGuide pair={cameras.pair} />
       </DockDialog>
       <DockDialog id="dock-camera-image" title="Image" dialog={imageDialog} onClose={() => setImageOpen(false)}>
         {imageOpen && <DockImageControls request={requestCameraImage} />}

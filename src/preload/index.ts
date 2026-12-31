@@ -254,8 +254,8 @@ contextBridge.exposeInMainWorld('api', {
     ipcRenderer.invoke(IPC.CAMERA_RECALL_PRESET, args),
   cameraSavePreset: (args: { id: number; name?: string }): Promise<{ ok: boolean }> =>
     ipcRenderer.invoke(IPC.CAMERA_SAVE_PRESET, args),
-  cameraDockPresetGesture: (preset: number, gesture: PresetGesture): Promise<boolean> =>
-    ipcRenderer.invoke(IPC.CAMERA_DOCK_PRESET_GESTURE, { preset, gesture }),
+  cameraDockPresetGesture: (preset: number, gesture: PresetGesture, camera?: 1 | 2): Promise<boolean> =>
+    ipcRenderer.invoke(IPC.CAMERA_DOCK_PRESET_GESTURE, { preset, gesture, camera }),
   cameraDeletePreset: (args: { id: number }): Promise<{ ok: boolean }> =>
     ipcRenderer.invoke(IPC.CAMERA_DELETE_PRESET, args),
   cameraSetAutoMode: (args: {
