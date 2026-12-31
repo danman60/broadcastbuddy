@@ -24,6 +24,12 @@ From 5:00 PM load-in DART is off limits unless Daniel says otherwise. Closing OB
 - Stream Deck profile "Magic Show" added on DART (stage cam, table cam, starting soon on/off); keys not pressed yet. Profile backup `C:\Users\User\streamdeck-profiles-backup-2026-12-31.zip`. The app needs admin rights to start.
 - Camera cards: table camera card bitrate changed 85 to 60 (90 to 128 min). Stage camera card was recording at 6:33 PM with 137 min left; hand-gesture recording is on for that camera. Not stopped, not changed.
 - After the show: `scripts/magic-show-setup.cjs` still builds SCREEN with camera items; it now refuses to run over his NDI layout.
+- Stage camera hand gestures turned off 6:43 PM (his ask). 10 s recording test 6:43 PM: OBS and both cards started and stopped together; picture and sound scan NOT done.
+- He calls the recording start himself (6:47 PM: "I'm going to call it manually"). The 9:10 PM timer `BB start recording 2110` on DART was mine and must be deleted; DART went offline first, a watcher deletes it on return.
+- **DESIGN GAPS, his note 6:48 PM, build after the show:** "I noticed some gaps in our design where I'm not sure how to properly call presets between the two cameras. I'm not sure how to adjust exposure on two cameras on the fly and the controller has both cameras operational on it"
+  - Presets today, from the code: with the pad on 1 + 2, D-pad = camera 1 (Down 1, Right 2, Left 3, Up 4), A/B/X/Y = camera 2 (1-4). Tap recalls, a 2 s hold OVERWRITES. Only the panel's controller guide says so. The panel's own preset buttons act on the Control camera only, so pad and panel disagree about which camera is in hand.
+  - Exposure today: nothing on the pad. The panel's EV slider and Image act on the Control camera only, one at a time.
+  - Wanted: a clear way to call presets on either camera, and exposure on both cameras live, while the pad drives both. Ask him before changing any pad button.
 
 ## 2026-12-30 — Magic show Dec 31 (Sanderson, set 9:15 PM ET)
 
@@ -798,3 +804,13 @@ PASSING — app tsc + electron-vite + deck rollup all green at 9ca5b85.
 - DONE: I confirmed the exposure controls are already in the BroadcastBuddy panel in OBS, in the version DART is running. They don't need the OBSBOT software.
 - IN PROGRESS: Nothing is running. DART is back online from here, and I haven't touched it.
 - NEEDS YOU: Try the steps below, or say "go" and I'll check the camera on DART myself.
+
+## Arrival brief — 2026-12-31 18:35 ET — BroadcastBuddy-2
+- DONE: The starting-soon animation now has MEMORIES built in and is loaded in OBS. The Stream Deck has camera and starting-soon buttons. The table camera has more recording time.
+- IN PROGRESS: Nothing is running.
+- NEEDS YOU: 1. Stop the stage camera's card recording, or reply "stop". 2. Reply "yes" to fix the panel's cover button.
+
+## Arrival brief — 2026-12-31 18:48 ET — BroadcastBuddy-2
+- DONE: Timer not cancelled yet. DART went offline before I could remove it (6:47 PM).
+- IN PROGRESS: A watcher removes the timer as soon as DART is back online, then reads both Tail batteries again.
+- NEEDS YOU: 1. Get DART back online with your phone before 9:10 PM.
