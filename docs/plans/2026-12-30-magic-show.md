@@ -113,3 +113,11 @@ Daniel 2026-12-30 7:02 PM: "No poster just our person". Walk-in = the Magic Masc
 - 9:16 PM PROVEN on the show router: both cameras 1920x1080 in DART's OBS, 120 new pictures in 4 s each (30 a second). A Tail 2's NDI name uses its factory ID, not the name given in the app: "Tail 2_new" announces "TAIL 2_791EF8 (OBSBOT)".
 - 9:15 PM: 11 s recording, 0 skipped frames; camera 1's SD card started and stopped with OBS (first real card proof). Camera 2 has no card.
 - With both on NDI, DART keeps only the mix (about 9 GB an hour), so disk room is no longer the limit.
+
+## Controller on both real cameras (Wed 9:42 PM ET, DART on the show router)
+
+- Method: a virtual Xbox pad on DART (ViGEm), so the path is Windows pad input → pad-helper → BroadcastBuddy → camera. Not the physical controller.
+- PASS camera 1 and camera 2, each: D-pad picks it, stick right pans right and returns, stick up tilts up and returns, right stick zooms 1.0 → 1.1 → 1.0. The other camera did not move. Pictures 1920x1080 in OBS.
+- PASS screen: D-pad Down put camera 2 then camera 1 behind the animation; View flipped animation off and on. Screen, selection and Program were restored.
+- The physical Xbox controller is paired to DART but was off. No tablet connected to DART on either network.
+- DART's Wi-Fi list can be stale: the show router was "not available" at 9:40 PM until Wi-Fi was dropped and rescanned.
