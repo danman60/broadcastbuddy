@@ -81,3 +81,8 @@ Daniel 2026-12-30 7:02 PM: "No poster just our person". Walk-in = the Magic Masc
 | 17 | pass | untested items named on the sheet and here |
 | 18 | partial | one-page sheet is the how-to; no in-app walkthrough (operator is Daniel) |
 | 19 | (a) n/a, (b-f) n/a, (g) pass | no new keys, tables, payments. Open: overlay WS has no login and is reachable by anyone on the router's network |
+
+## Tap test, Wed Dec 30 8:00 PM (DART unlocked, OBS idle)
+- SPY acted as the tablet over the home LAN: discovery, picture (camera grid, SCREEN hidden), taps on UDP 5001.
+- 5 of 5 taps changed Program (REC Cam 2, 3, 1, 2, 1); SCREEN scene items unchanged. Cast picture shows the red outline move.
+- Not covered: the Fire tablet's app and touch screen, and the venue router. DART saved tablet address restored (192.168.2.120).
