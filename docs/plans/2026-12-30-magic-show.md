@@ -62,3 +62,22 @@ sometimes and have live video up on the screen and need the recording that I mak
 Wed evening: network is his router with a phone USB-tethered for internet; DART, tablet and cameras 2/3 on Wi-Fi; camera 1 stays on USB.
 Poster walk-in still: assets/walkin-poster-1920x1080.png (also in DART MagicShow/assets). NOT in OBS: waits for Daniel's pick (poster misspells Mascia as "Masica"; Christian's choice unconfirmed).
 Daniel 2026-12-30 7:02 PM: "No poster just our person". Walk-in = the Magic Mascia animation; poster still removed from DART.
+
+## Done checklist, Wed Dec 30 7:40 PM (build is NOT done: real hardware untested)
+| # | Result | Evidence / gap |
+|---|---|---|
+| 1-3 | partial | Panel and flip button driven on real OBS (FIRMAMENT 33.0.3, 10 flips) and on DART with stand-ins; not every control re-clicked on DART |
+| 4 | n/a | no login |
+| 5 | pass | camera with no address: no buttons, warning if recorded |
+| 6 | partial | no URL, stuck bitrate, missing camera tried; camera cable pull, HDMI pull not tried |
+| 7 | pass for what ran | DART main.log read: only expected camera 1 retries (no camera) |
+| 8 | not checked | dock console on DART not read |
+| 9 | partial | build passes; tsc has 3 errors that predate this work; repo has no lint script |
+| 10, 11 | pass | no fake data in product; 0 console.log added in src |
+| 12, 13 | pass | no database, no deploy |
+| 14 | pass | DART backup C:\Users\User\bb-backup-2026-12-30 |
+| 15 | pass | 0 secret-like lines in the diff |
+| 16 | partial | sheet shots sent; DART panel not re-shot (locked) |
+| 17 | pass | untested items named on the sheet and here |
+| 18 | partial | one-page sheet is the how-to; no in-app walkthrough (operator is Daniel) |
+| 19 | (a) n/a, (b-f) n/a, (g) pass | no new keys, tables, payments. Open: overlay WS has no login and is reachable by anyone on the router's network |
