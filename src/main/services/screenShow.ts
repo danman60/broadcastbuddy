@@ -22,13 +22,9 @@ async function read() {
   const animation = screen.find((item) => item.sourceName === ANIMATION_SOURCE)
   if (!animation) throw new Error(`The SCREEN scene has no “${ANIMATION_SOURCE}” source.`)
 
-  // A camera is whatever source sits in its REC scene, so any source type works.
-  const cameras: { id: CameraId; item: Item }[] = []
+  const cameras: { id: CameraId; sources: Set<string> }[] = []
   for (const id of CAMERA_IDS) {
-    if (!names.has(recordScene(id))) continue
-    const sources = new Set((await items(recordScene(id))).map((item) => item.sourceName))
-    const item = screen.find((entry) => sources.has(entry.sourceName) && entry.sourceName !== ANIMATION_SOURCE)
-    if (item) cameras.push({ id, item })
+    if (names.has(recordScene(id))) cameras.push({ id, sources: new Set((await items(recordScene(id))).map((item) => item.sourceName)) })
   }
   return { program, animation, cameras }
 }
@@ -40,15 +36,14 @@ export async function screenStatus(): Promise<ScreenStatus | null> {
   const { program, animation } = found
   // A "Show Cam n" source is fed only when camera n has an address. Without one it is black, not a camera:
   // no button for it, and recording it raises the dock's "not a camera" warning.
-  const cameras = found.cameras.filter(({ id, item }) =>
-    item.sourceName !== `Show Cam ${id}` || Boolean(settings.get(id === 3 ? 'cameraHost3' : 'cameraHost2')))
+  const cameras = found.cameras.filter(({ id, sources }) =>
+    !sources.has(`Show Cam ${id}`) || Boolean(settings.get(id === 3 ? 'cameraHost3' : 'cameraHost2')))
   const [{ videoShowing }, { monitors }] = await Promise.all([
     obs.sendRequest('GetSourceActive', { sourceName: SCREEN_SCENE }) as Promise<{ videoShowing: boolean }>,
     obs.sendRequest('GetMonitorList') as Promise<{ monitors: Monitor[] }>,
   ])
   return {
     showing: animation.sceneItemEnabled ? 'animation' : 'camera',
-    screenCamera: cameras.find(({ item }) => item.sceneItemEnabled)?.id ?? null,
     recordCamera: cameras.find(({ id }) => recordScene(id) === program)?.id ?? null,
     program,
     cameras: cameras.map(({ id }) => id),
@@ -57,29 +52,18 @@ export async function screenStatus(): Promise<ScreenStatus | null> {
   }
 }
 
-const enable = (item: Item, sceneItemEnabled: boolean) =>
-  obs.sendRequest('SetSceneItemEnabled', { sceneName: SCREEN_SCENE, sceneItemId: item.sceneItemId, sceneItemEnabled })
-
 const missing = 'This OBS scene collection has no SCREEN scene.'
 
 async function apply(change: ScreenChange): Promise<ScreenStatus> {
-  if (change.screenCamera !== undefined || change.flip) {
+  if (change.camera !== undefined) {
+    await obs.sendRequest('SetCurrentProgramScene', { sceneName: recordScene(change.camera) })
+  }
+  // The flip hides or shows the animation and nothing else: what is under it is the operator's.
+  if (change.flip) {
     const found = await read()
     if (!found) throw new Error(missing)
-    const { animation, cameras } = found
-    const wanted = change.screenCamera !== undefined
-      ? cameras.find(({ id }) => id === change.screenCamera)
-      : cameras.find(({ item }) => item.sceneItemEnabled) ?? cameras[0]
-    if (!wanted) throw new Error(`Camera ${change.screenCamera ?? 1} is not in the OBS scenes.`)
-    // New camera on before the old one goes, so the audience never sees black.
-    await enable(wanted.item, true)
-    for (const other of cameras) {
-      if (other.id !== wanted.id && other.item.sceneItemEnabled) await enable(other.item, false)
-    }
-    if (change.flip) await enable(animation, !animation.sceneItemEnabled)
-  }
-  if (change.recordCamera !== undefined) {
-    await obs.sendRequest('SetCurrentProgramScene', { sceneName: recordScene(change.recordCamera) })
+    const { sceneItemId, sceneItemEnabled } = found.animation
+    await obs.sendRequest('SetSceneItemEnabled', { sceneName: SCREEN_SCENE, sceneItemId, sceneItemEnabled: !sceneItemEnabled })
   }
   if (change.projectorMonitor !== undefined) {
     const { monitors } = await obs.sendRequest('GetMonitorList') as { monitors: Monitor[] }

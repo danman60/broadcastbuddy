@@ -315,7 +315,7 @@ function CameraPanelActive(): React.ReactElement {
         },
         onConnection: (label) => setPadLabel(label),
         onSelectCamera: (id) => { void window.api.cameraSelect(id) },
-        onScreenCamera: (screenCamera) => { void window.api.screenChange({ screenCamera }).catch((error) => console.warn('[pad] screen:', error.message)) },
+        onScreenCamera: (camera) => { void window.api.screenChange({ camera }).catch((error) => console.warn('[pad] screen:', error.message)) },
         onScreenFlip: () => { void window.api.screenChange({ flip: true }).catch((error) => console.warn('[pad] screen:', error.message)) },
       },
       { deadzone, expo, maxSpeed: stickMaxSpeed, axisLock, invertVertical, singlePtzSpeeds },

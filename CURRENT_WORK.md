@@ -1,8 +1,20 @@
 # Current Work - BroadcastBuddy
 
-## 2026-12-31 — SHOW DAY: two-camera pad not running on DART (session fired 10:43 AM ET)
+## 2026-12-31 — SHOW DAY (updated 12:25 PM ET)
 
-Read `.claude-crash-transcript.md` first. Daniel needs left stick = camera 1 and right stick = camera 2 at the same time. Commit 9e3489c does it and passed in simulation only. DART's OBS panel still runs the old build; the new file is staged beside it. Camera 1 moving on its own and the glitchy picture have no proven cause. Wednesday's commit d9c0393 is what removed both-at-once.
+From 5:00 PM load-in DART is off limits unless Daniel says otherwise. Closing OBS on DART needs his yes.
+
+- Two-camera controller: running since 11:14 AM. His real pad moved both real cameras and both stopped; camera 2 tilt and both sticks at the same instant not observed.
+- Runaway camera: a Tail 2 keeps moving after one move command until it is told to stop (12 degrees in 3 s, measured). `obsbot-control` RestCamera now sends one motion command at a time and repeats a stop until the camera answers. Whether this was the 10:43 AM cause is not proven.
+- Glitchy picture: 2.4 GHz Wi-Fi. 10 pictures a second with 1.7 s freezes on `Stre@mStageAX11`; 30 a second and no freeze on `Stre@mStageAX115G`.
+- Tablet: works (picture and taps) on the app already installed, 0.1.2 build 3. "CSC Show" APK on Drive is not needed.
+- Scenes, Daniel's design: `SCREEN` = `Screen Animation` over `NDI Source` (OBS main output "DartMain"). He deleted the Show Cam items from SCREEN. Program must be a REC Cam scene, never SCREEN.
+- Animation is `mascia-bg.mp4` (April, no Crown logo); `mascia-bg-v2.mp4` (Crown) is beside it.
+- **Waiting for his yes:** build 830C45B5 (button toggles only the animation) is at `C:\Users\User\app7.asar`; `go7.ps1` closes OBS, swaps, reopens, prints the running hash. DART runs 74E2E76A, whose flip button errors now that the Show Cam items are gone.
+- Cameras are off and charging (his words, 11:54 AM). When they are back: both pictures, controller, a short recording with the new stage screen, stage-screen delay through NDI.
+- Untested: TV on HDMI, board sound box, Christian's camera. "Tail 2_31cefc": no SD card, firmware 7.2.13.1.
+- DART was back on home Wi-Fi at 12:20 PM; at the venue it must join `Stre@mStageAX115G`.
+- After the show: `scripts/magic-show-setup.cjs` still builds SCREEN with camera items; it now refuses to run over his NDI layout.
 
 ## 2026-12-30 — Magic show Dec 31 (Sanderson, set 9:15 PM ET)
 
@@ -727,3 +739,13 @@ PASSING — app tsc + electron-vite + deck rollup all green at 9ca5b85.
 - DONE: The 65-minute recording passed: both cameras live throughout, 12 cuts between them, and OBS skipped 1 frame. Stills are in Shots. The phone sheet is updated.
 - IN PROGRESS: Scanning that file for frozen or black moments, a few minutes left. Nothing flagged so far.
 - NEEDS YOU: 1. TV into DART's HDMI. 2. Cable from home router to show router. 3. Sound box into DART. 4. Turn the Xbox controller on.
+
+## Arrival brief — 2026-12-31 11:12 ET — BroadcastBuddy-2
+- DONE: The glitchy picture is fixed. Your switch to 5 GHz did it: both cameras now deliver a full 30 pictures a second with no freezes, up from about 10 with freezes up to 1.7 seconds.
+- IN PROGRESS: Nothing is running. The two-camera controller version is on DART and ready to load, which takes about a minute.
+- NEEDS YOU: 1. Reply "yes" so I can close and reopen OBS. 2. Tell me how much free storage the tablet has.
+
+## Arrival brief — 2026-12-31 11:51 ET — BroadcastBuddy-2
+- DONE: Nothing new has gone onto DART since my last message. The recording change is built and copied there.
+- IN PROGRESS: Nothing is running.
+- NEEDS YOU: 1. Reply "yes" to close and reopen OBS, about 20 seconds. 2. Turn both cameras off and on again.

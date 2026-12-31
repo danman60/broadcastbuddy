@@ -694,7 +694,7 @@ function XboxControllerGuide({ pair }: { pair: boolean }) {
         <dt>LB / RB</dt><dd>Step Auto Zoom tighter or wider.</dd>
         <dt>Presets</dt><dd>Tap A, B, X or Y to recall presets 1–4. Hold for 2 seconds to save the current framing.</dd>
         <dt>D-pad Left / Up / Right</dt><dd>Control camera 1, 2 or 3.</dd>
-        <dt>D-pad Down</dt><dd>Put that camera on the stage screen.</dd>
+        <dt>D-pad Down</dt><dd>Put that camera on the stage screen and in the recording.</dd>
         <dt>View / Back</dt><dd>Stage screen: animation or live camera.</dd>
       </dl>}
       <p>On a Logitech F310, turn Mode off if the left stick acts like the D-pad.</p>

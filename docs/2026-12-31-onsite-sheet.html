@@ -24,7 +24,7 @@
 <main>
 <h1>Magic show, Thu Dec 31</h1>
 <p>Sanderson. Load-in 5:00, doors 8:30, set 9:15.</p>
-<p class="draft">Draft of Thu 10:15 AM. Both cameras and a 65-minute recording are proven. The tablet, HDMI screen, board sound and the new two-camera controller mode are not tested yet.</p>
+<p class="draft">Thu 12:25 PM. Proven: both cameras, a 65-minute recording, the tablet, both cameras on the controller. Not tested yet: the HDMI screen, board sound, and a recording with the new stage screen setup.</p>
 
 <h2>Pack before 4:05</h2>
 <ul>
@@ -39,7 +39,7 @@
   <li>Router on. Phone into its USB port, USB tethering on.</li>
   <li>Camera 1 (back of house, zoom, named <b>Tail 2_new</b>): power on. It joins the show router by itself.</li>
   <li>Camera 2 (side of stage, named <b>Tail 2_31cefc</b>): power on, same thing.</li>
-  <li>DART: power plugged in, lid open, join Wi-Fi <b>Stre@mStageAX115g2</b>. The cameras only show up on that router.</li>
+  <li>DART: power plugged in, lid open, join Wi-Fi <b>Stre@mStageAX115G</b> (the one with 5G in the name; the plain one made the picture freeze). Not home Wi-Fi: the cameras only show up on that router.</li>
   <li>HDMI to the stage screen <b>before opening OBS</b>. Press Windows+P, choose <b>Extend</b>.</li>
   <li>Board sound box to DART.</li>
   <li>Open OBS. A "Plugin Errors" box is normal: press Dismiss.</li>
@@ -53,22 +53,23 @@
   <li>OBS title says <b>Magic Show</b>.</li>
   <li>Cameras 1 and 2 show a picture.</li>
   <li>Stage screen shows the animation.</li>
+  <li><b>In OBS, click REC Cam 1 or REC Cam 2. Never leave it on SCREEN</b>, or the recording is the animation instead of a camera.</li>
   <li><b>Board sound</b> bar moves when someone talks into a house mic. <b>Backup mic</b> is the laptop microphone on its own track.</li>
-  <li>Tablet shows the camera grid. Tap camera 2, then 1: the recorded camera changes, the stage screen does not.</li>
+  <li>Tablet shows the camera grid. Press Show live camera, then tap camera 2 and 1: the stage screen and the recording both change.</li>
   <li>Record 10 seconds, stop, play it back.</li>
 </ul>
 
 <h2>The one button</h2>
-<p>In the BroadcastBuddy panel in OBS, the big words say what the audience sees. Press <b>Show live camera</b> or <b>Show animation</b>. Same thing: <b>F2</b>, or <b>View</b> on the controller.</p>
-<p><b>Screen 1 2 3</b> = camera the audience gets.<br><b>Record 1 2 3</b> = camera that is recorded.</p>
-<div class="warn"><b>Tapping a camera on the tablet changes the recording, not the stage screen.</b></div>
+<p>In the BroadcastBuddy panel in OBS, the big words say what the audience sees. Press <b>Show live camera</b> or <b>Show animation</b>. Same thing: <b>F2</b>, or <b>View</b> on the controller. It only puts the animation on or takes it off.</p>
+<p><b>Camera 1 2 3</b> = the camera being recorded, and what the audience gets when the animation is off.</p>
+<div class="warn"><b>One camera choice for both. Tapping a camera on the tablet changes the recording and the live picture.</b></div>
 
 <h2>Controller</h2>
 <ul>
   <li><b>Left side is camera 1, right side is camera 2</b>, both at once. Stick pans and tilts. LT / RT zoom in, LB / RB zoom out.</li>
   <li>Presets: D-pad for camera 1 (down 1, right 2, left 3, up 4). A B X Y for camera 2.</li>
   <li>View flips the stage screen. Start turns Auto on or off for the camera picked under <b>Control</b>.</li>
-  <li>Which camera the audience gets: <b>Screen 1 2 3</b> in the panel.</li>
+  <li>Which camera is live and recorded: tap it on the tablet, or <b>Camera 1 2 3</b> in the panel.</li>
   <li>One camera at a time, or camera 3: in the panel set <b>Pad</b> to <b>One</b>, then D-pad left, up, right picks camera 1, 2, 3.</li>
   <li>Logitech pad: back switch on X, Mode light off.</li>
 </ul>
@@ -88,9 +89,9 @@
 <h2>If something drops</h2>
 <dl>
   <dt>Tablet: no picture or taps do nothing</dt>
-  <dd>Check DART is unlocked. Close the tablet app, open it, tap the DART card again. Still dead: press <b>Record 1 2 3</b> in the panel, which does the same job. Do not restart OBS during the set.</dd>
+  <dd>Check DART is unlocked. Close the tablet app, open it, tap the DART card again. Still dead: press <b>Camera 1 2 3</b> in the panel, which does the same job. Do not restart OBS during the set.</dd>
   <dt>A camera</dt>
-  <dd>Press another Screen and Record number. It reconnects on its own; check its power and Wi-Fi.</dd>
+  <dd>Press another Camera number. It reconnects on its own; check its power and Wi-Fi.</dd>
   <dt>Camera 2 or 3 lags or stutters</dt>
   <dd>Check it is on 5 GHz, not 2.4. On Oct 30 a camera on 2.4 lagged.</dd>
   <dt>Stage screen</dt>

@@ -74,6 +74,9 @@ async function main() {
   const cameras = [1, 2, 3].filter((n) => args[`cam${n}`])
   // A second run (adding a camera mid-setup) must not change what the screen or the recording is showing.
   const fresh = !(await sceneNames()).includes('SCREEN')
+  if (!fresh && (await items('SCREEN')).some((i) => i.inputKind === 'ndi_source' && !i.sourceName.startsWith('Show Cam'))) {
+    throw new Error('SCREEN already shows the OBS main output over NDI. This script would put camera sources back behind the animation.')
+  }
   // Multiview lists the newest scene first, so create 3, 2, 1 to get tiles 1, 2, 3 on the tablet.
   for (const name of ['SCREEN', ...cameras.map((n) => `REC Cam ${n}`).reverse()]) {
     if (!(await sceneNames()).includes(name)) await request('CreateScene', { sceneName: name })
