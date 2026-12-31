@@ -108,3 +108,8 @@ Daniel 2026-12-30 7:02 PM: "No poster just our person". Walk-in = the Magic Masc
 - 8:48 PM: "Camera & Audio Sync" plugin 0.2.0 installed on DART after Daniel's yes (C:\ProgramData\obs-studio\plugins\obs-camera-sync; delete that folder with OBS closed to remove it). OBS 33.0.3 log: "[obs-camera-sync] 0.2.0 loaded". Not run yet. Settings backup: bb-backup-2026-12-30\obs-studio-before-sync-plugin.
 - NDI camera 2 came back by itself after the OBS restart. Panel shows Screen/Record 1 and 2.
 - Second camera: no hotspot or address visible; the REST API has no Wi-Fi join. USB to DART (192.168.88.10, added to the NDI list) needs no Wi-Fi.
+- 9:13 PM: both Tail 2s found on the show router (Stre@mStageAX115g2, 192.168.2.x, no internet): "Tail 2_31cefc" .56, firmware 7.2.13.1, no card; "Tail 2_new" .91, firmware 7.2.14.1, 62 GB card. DART reaches it only by script while the router has no internet.
+- OBS on DART now has camera 1 = ndi:TAIL 2_791EF8 (OBSBOT), camera 2 = ndi:TAIL 2_31CEFC (OBSBOT); BroadcastBuddy addresses .91 and .56. To go back to the wired camera 1: setup script `--cam1 paced`, address 192.168.88.10.
+- 9:16 PM PROVEN on the show router: both cameras 1920x1080 in DART's OBS, 120 new pictures in 4 s each (30 a second). A Tail 2's NDI name uses its factory ID, not the name given in the app: "Tail 2_new" announces "TAIL 2_791EF8 (OBSBOT)".
+- 9:15 PM: 11 s recording, 0 skipped frames; camera 1's SD card started and stopped with OBS (first real card proof). Camera 2 has no card.
+- With both on NDI, DART keeps only the mix (about 9 GB an hour), so disk room is no longer the limit.

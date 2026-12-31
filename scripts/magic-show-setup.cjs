@@ -85,11 +85,21 @@ async function main() {
     const paced = value === 'paced' // BroadcastBuddy's low-delay wired camera source (OBS plugin)
     const inputName = existing ?? (paced ? 'BroadcastBuddy Paced Tail 2' : `Show Cam ${n}`)
     const sceneName = `REC Cam ${n}`
-    // Moving a camera between network stream and NDI needs a new source under the same name.
+    // Camera 1 moving between the wired source and NDI changes source name: unlist the old one, or the panel would find it first.
     let onScreen = false
+    for (const old of ['BroadcastBuddy Paced Tail 2', `Show Cam ${n}`]) {
+      const inScene = (await items(sceneName)).filter((i) => i.sourceName === old)
+      if (existing || old === inputName || !inScene.length) continue
+      const shown = (await items('SCREEN')).filter((i) => i.sourceName === old)
+      onScreen ||= shown.some((i) => i.sceneItemEnabled)
+      for (const [scene, list] of [[sceneName, inScene], ['SCREEN', shown]]) {
+        for (const item of list) await request('RemoveSceneItem', { sceneName: scene, sceneItemId: item.sceneItemId })
+      }
+    }
+    // Moving a camera between network stream and NDI needs a new source under the same name.
     if (!existing && !paced && (await inputNames()).includes(inputName)
       && (await request('GetInputSettings', { inputName })).inputKind !== kindOf(value)) {
-      onScreen = Boolean((await items('SCREEN')).find((i) => i.sourceName === inputName)?.sceneItemEnabled)
+      onScreen ||= Boolean((await items('SCREEN')).find((i) => i.sourceName === inputName)?.sceneItemEnabled)
       // OBS keeps a deleted source alive while a scene that is not on air still lists it, so unlist it first.
       for (const scene of [sceneName, 'SCREEN']) {
         for (const item of (await items(scene)).filter((i) => i.sourceName === inputName)) {

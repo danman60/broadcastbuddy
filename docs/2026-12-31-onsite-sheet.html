@@ -24,27 +24,27 @@
 <main>
 <h1>Magic show, Thu Dec 31</h1>
 <p>Sanderson. Load-in 5:00, doors 8:30, set 9:15.</p>
-<p class="draft">Draft of Wed 7:59 PM. Real cameras, the tablet itself, the HDMI screen and board sound are not tested yet.</p>
+<p class="draft">Draft of Wed 9:18 PM. Both cameras are proven over NDI. The tablet, HDMI screen, board sound and full-length recording are not tested yet.</p>
 
 <h2>Pack before 4:05</h2>
 <ul>
   <li>DART and its power brick. Router and its power. Phone and a USB cable for the router.</li>
   <li>2 Tail 2 cameras, SD card in each, power.</li>
-  <li>USB cable for camera 1. Cameras 2 and 3 go on Wi-Fi.</li>
+  <li>All cameras go on the show router's Wi-Fi. Bring a USB cable as a spare for camera 1.</li>
   <li>Long HDMI. Board sound box and XLR. Tablet and charger. Controller.</li>
 </ul>
 
 <h2>Plug in, in this order</h2>
 <ol>
   <li>Router on. Phone into its USB port, USB tethering on.</li>
-  <li>Camera 1 (back of house, zoom): USB to DART.</li>
-  <li>Camera 2 (side of stage): power on, and in the OBSBOT app join it to the router's <b>5 GHz</b> Wi-Fi. You can do this at home.</li>
-  <li>DART on the router's 5 GHz Wi-Fi, power plugged in, lid open.</li>
+  <li>Camera 1 (back of house, zoom, named <b>Tail 2_new</b>): power on. It joins the show router by itself.</li>
+  <li>Camera 2 (side of stage, named <b>Tail 2_31cefc</b>): power on, same thing.</li>
+  <li>DART: power plugged in, lid open, join Wi-Fi <b>Stre@mStageAX115g2</b>. The cameras only show up on that router.</li>
   <li>HDMI to the stage screen <b>before opening OBS</b>. Press Windows+P, choose <b>Extend</b>.</li>
   <li>Board sound box to DART.</li>
   <li>Open OBS. A "Plugin Errors" box is normal: press Dismiss.</li>
   <li>In OBS, on the <b>Board sound</b> bar, open Properties and pick that box. Until you do, it is the laptop microphone.</li>
-  <li>In the BroadcastBuddy panel press the gear, then <b>Find camera 2</b>.</li>
+  <li>Cameras 1 and 2 should appear within a minute. If one stays black, press the gear in the BroadcastBuddy panel, then <b>Find camera</b> for that number.</li>
   <li>Tablet on the same router. Open the tablet app and tap the card that says <b>BroadcastBuddy Found</b>, <b>DART at …</b> (give it a few seconds). Do not use an old typed address.</li>
 </ol>
 
@@ -80,8 +80,8 @@
 <p>Found but no picture: turn its RTSP stream on in the OBSBOT app. Never connects: run the show on 1 and 2. The panel shows no 3 buttons until it has an address; do not tap the empty tablet tile.</p>
 
 <h2>Recording</h2>
-<p>Press <b>Start Recording</b> in OBS at 9:00, stop after the set. It saves the mix, each camera on its own, and tells each camera to record to its card.</p>
-<div class="warn"><b>Disk room.</b> Over 3 hours once the old Dec 10-13 files are cleared, about 1.5 hours once cameras 2 and 3 are turned down (their cards then record 4K at 30 frames, not 60). With neither, do not press Start before 9:14: the separate camera files stop after under an hour. The mix keeps recording, and each camera card records on its own (not tested on real cameras).</div>
+<p>Press <b>Start Recording</b> in OBS at 9:00, stop after the set. It saves the mix on DART and starts the SD card in each camera. <b>The cards are the only separate copy of each camera</b>, so check both have one.</p>
+<div class="warn"><b>No card, no separate copy.</b> On Wed night camera 2 had no card in it.</div>
 
 <h2>If something drops</h2>
 <dl>
