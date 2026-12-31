@@ -127,3 +127,8 @@ Daniel 2026-12-30 7:02 PM: "No poster just our person". Walk-in = the Magic Masc
 - One recording, View pressed 4 times (background → live → background → live → background). 19.5 s, 1920x1080, 30 fps, 0 skipped frames.
 - PASS: 0 of 585 recorded frames look like the background; no freeze over 0.4 s, no black. Screen restored. Picture sent to Shots.
 - Still never tested: an HDMI display on DART, board sound, the real tablet, the physical controller, a long recording with both cameras.
+
+## Old camera files (Wed 10:51 PM ET)
+
+- 402 files (201.85 GB, Dec 10-13) copied to SPY; all SHA-256 sums match DART's (`/mnt/sata/bulk/BroadcastBuddy/2026-12-13-dart-sha256/`, `2026-12-13-spy-sha256.txt`). The 59.5, 42.3 and 31.2 GB files play from SPY at three points each.
+- Deleted 306 videos from DART by name (Daniel: "yes you can delete from dart once verified"). Photos and index files kept. Free space 119 to 307 GB. The SPY copy is the only one.

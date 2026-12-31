@@ -8,7 +8,8 @@ Stage screen, clean recording, pad and F2 are built and set up on DART (backup `
 - DART is on home Wi-Fi, so OBS there has no camera picture until it joins the show router. That router needs internet or remote access to DART is lost.
 - Camera & Audio Sync plugin 0.2.0 is installed on DART; never run on real cameras.
 - Open: SD card, then firmware 7.2.14.1 for "Tail 2_31cefc" (on 7.2.13.1). Untested: real tablet, HDMI stage screen, board sound box, controller on real cameras, sync run, long recording, Christian's camera.
-- Dec 13 originals (201.8 GB) are copying to `/mnt/sata/bulk/BroadcastBuddy/2026-12-13-dart-originals`. Daniel approved deleting them from DART once every SHA-256 matches; by name only, before 5:00 PM Thursday.
+- Dec 10-13 originals: copied to `/mnt/sata/bulk/BroadcastBuddy/2026-12-13-dart-originals` (now the only copy of the 4K files), 402/402 SHA-256 match, 306 videos deleted from DART Wed 10:51 PM. DART has 307 GB free.
+- Wed 10:28 PM: background flipped 4 times during one recording on DART with a real camera; recording stayed on the camera, 0 skipped. Wed 9:42 PM: a virtual Xbox pad drove both real cameras.
 
 ## 2026-12-15 — 7 Attitudes festive logo
 
@@ -702,3 +703,18 @@ PASSING — app tsc + electron-vite + deck rollup all green at 9ca5b85.
 - DONE: DART can now take an NDI camera. I tested switching camera 2 to NDI and back in its OBS.
 - IN PROGRESS: Old-file copy, 147 of 202 GB at 8:23 PM, done about 10:10 PM. Watching for your cameras; none on DART's network yet.
 - NEEDS YOU: 1. Update the new camera and join both to Wi-Fi. 2. Delete the old files, yes/no? 3. TV and sound box. 4. Sound box name?
+
+## Arrival brief — 2026-12-30 21:22 ET — BroadcastBuddy-1
+- DONE: Found both cameras on your show router. Both ran live over NDI in DART's OBS at 9:16 PM, at 1080p and 30 fps (pictures and updated sheet in Shots).
+- IN PROGRESS: Old-file copy, 31 GB left at 9:20 PM, done about 10:25 PM. Checksums are running alongside it. I delete nothing from DART until every file matches.
+- NEEDS YOU:
+
+## Arrival brief — 2026-12-30 21:46 ET — BroadcastBuddy-1
+- DONE: Both cameras work in OBS, and controller commands move both. I proved it on DART at 9:42 PM with a simulated Xbox pad (pictures in Shots).
+- IN PROGRESS: Old-file copy, 25 GB left at 9:45 PM, done about 10:40 PM.
+- NEEDS YOU: 1. Cable from home router to the show router's WAN port. 2. Turn on the Xbox controller. 3. Open the tablet app.
+
+## Arrival brief — 2026-12-30 22:31 ET — BroadcastBuddy-1
+- DONE: Proved on DART with a real camera that Christian's background can go on and off the big screen while we keep recording (side-by-side in Shots).
+- IN PROGRESS: Old-file copy, 3.9 GB left at 10:31 PM, done about 10:40 PM.
+- NEEDS YOU: Tonight: 1. any TV into DART's HDMI. 2. Sound box into DART. 3. Cable from home router to the show router's WAN port, for the tablet test.
