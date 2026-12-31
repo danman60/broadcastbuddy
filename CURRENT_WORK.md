@@ -1,5 +1,9 @@
 # Current Work - BroadcastBuddy
 
+## 2026-12-31 — SHOW DAY: two-camera pad not running on DART (session fired 10:43 AM ET)
+
+Read `.claude-crash-transcript.md` first. Daniel needs left stick = camera 1 and right stick = camera 2 at the same time. Commit 9e3489c does it and passed in simulation only. DART's OBS panel still runs the old build; the new file is staged beside it. Camera 1 moving on its own and the glitchy picture have no proven cause. Wednesday's commit d9c0393 is what removed both-at-once.
+
 ## 2026-12-30 — Magic show Dec 31 (Sanderson, set 9:15 PM ET)
 
 Stage screen, clean recording, pad and F2 are built and set up on DART (backup `C:\\Users\\User\\bb-backup-2026-12-30`). Plan and every proof: `docs/plans/2026-12-30-magic-show.md`. Sheet: `docs/2026-12-31-onsite-sheet.html`.
@@ -718,3 +722,8 @@ PASSING — app tsc + electron-vite + deck rollup all green at 9ca5b85.
 - DONE: Proved on DART with a real camera that Christian's background can go on and off the big screen while we keep recording (side-by-side in Shots).
 - IN PROGRESS: Old-file copy, 3.9 GB left at 10:31 PM, done about 10:40 PM.
 - NEEDS YOU: Tonight: 1. any TV into DART's HDMI. 2. Sound box into DART. 3. Cable from home router to the show router's WAN port, for the tablet test.
+
+## Arrival brief — 2026-12-31 10:12 ET — BroadcastBuddy-1
+- DONE: The 65-minute recording passed: both cameras live throughout, 12 cuts between them, and OBS skipped 1 frame. Stills are in Shots. The phone sheet is updated.
+- IN PROGRESS: Scanning that file for frozen or black moments, a few minutes left. Nothing flagged so far.
+- NEEDS YOU: 1. TV into DART's HDMI. 2. Cable from home router to show router. 3. Sound box into DART. 4. Turn the Xbox controller on.
