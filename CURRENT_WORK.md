@@ -20,6 +20,9 @@ From 5:00 PM load-in DART is off limits unless Daniel says otherwise. Closing OB
 - 6:03 PM, his ask: control swapped on DART through the panel's own save. Left stick / camera 1 = 192.168.2.56 "Tail 2_31cefc", right stick / camera 2 = 192.168.2.91 "Tail 2_new". Pictures in OBS NOT swapped: Show Cam 1 is still "Tail 2_new".
 - Track button: the camera only accepts person tracking with a person in the picture. "Tail 2_new" (camera 2) points down at the card table, so it refused; the stage camera (camera 1) accepted and held it 8 s at 6:09 PM. The button went to the camera under Control, which was the table camera.
 - His rule, 6:09 PM: "auto track needs to never touch cam 2". Build 0BD9FC51 (`C:\Users\User\app8.asar`, `go8.ps1`) makes every tracking control act on camera 1 only and includes the button fix. NOT LOADED: needs OBS closed for about 20 s and his yes. Until then keep Control on 1.
+- 6:35 PM: `Screen Animation` file is now `mascia-memories.mp4` (poster's MEMORIES lettering, copy in `/mnt/sata/bulk/BroadcastBuddy/2026-12-31-magic-show`). Scenes were re-arranged by Daniel: REC Cam 1 = stage camera (Show Cam 2), "REC Cam 2a" = card-table camera (Show Cam 1).
+- Stream Deck profile "Magic Show" added on DART (stage cam, table cam, starting soon on/off); keys not pressed yet. Profile backup `C:\Users\User\streamdeck-profiles-backup-2026-12-31.zip`. The app needs admin rights to start.
+- Camera cards: table camera card bitrate changed 85 to 60 (90 to 128 min). Stage camera card was recording at 6:33 PM with 137 min left; hand-gesture recording is on for that camera. Not stopped, not changed.
 - After the show: `scripts/magic-show-setup.cjs` still builds SCREEN with camera items; it now refuses to run over his NDI layout.
 
 ## 2026-12-30 — Magic show Dec 31 (Sanderson, set 9:15 PM ET)
