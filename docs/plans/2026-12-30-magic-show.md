@@ -104,4 +104,4 @@ Daniel 2026-12-30 7:02 PM: "No poster just our person". Walk-in = the Magic Masc
 - 8:36 PM: camera 2 live over NDI in DART's OBS at 1920x1080, picture changing; 21 s recording from it with 0 skipped frames. cameraHost2 = 192.168.18.36.
 - Daniel 8:35 PM: "NEED LATEST VERSIOn of firmware, NDI setup and tested on both". Firmware needs an SD card in the camera (OBSBOT's guide) and its app; scripted download is refused. Second camera not on the network yet.
 - Old files: copy resumed at 151 of 202 GB. Daniel 8:33 PM, via assistant-3 and checked in that session's log: "yes you can delete from dart once verified". Rule: SHA-256 per file on both machines, play the largest, delete by name only.
-- Audio-to-camera sync: not in BroadcastBuddy. Exists only as post-show tools (CommandCentered app/scripts/debate/sync.py).
+- Audio-to-camera sync: exists as our own OBS plugin v0.2.0 (Nov 28-29) in ~/scratch/obs-sync/astra, not in BroadcastBuddy. Built for OBS 32.0.4, never run on real cameras. Plan: try it on DART once both cameras and the sound box are in.
