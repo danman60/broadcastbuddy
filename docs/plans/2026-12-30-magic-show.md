@@ -92,4 +92,12 @@ Daniel 2026-12-30 7:02 PM: "No poster just our person". Walk-in = the Magic Masc
 - DART has DistroAV 6.2.0 with the NDI 6 runtime. `magic-show-setup.cjs --cam2 "ndi:NAME (HOST)"` swaps the source; proven both ways on DART, then set back to RTSP.
 - `tune-camera.cjs --ndi`: the camera sends NDI or RTSP, never both. Without --ndi, --apply turns NDI off.
 - Trade: an NDI camera has no separate file on DART, only the mix and its own card. Address still needed (Find camera 2) for pan/zoom and card start.
-- Collection backup: bb-backup-2026-12-30\Magic_Show-before-ndi.json. No real NDI picture seen yet.
+- Collection backup: bb-backup-2026-12-30\Magic_Show-before-ndi.json. No real NDI picture seen yet (see 8:30 PM).
+
+## First real Tail 2, Wed Dec 30 8:25-8:32 PM
+- "TAIL 2_31CEFC (OBSBOT)" at 192.168.18.36, home Wi-Fi. Firmware 7.2.13.1; OBSBOT's download page lists 7.2.14.1 (Nov 12 2026). No SD card in it.
+- Version is readable at `GET /camera/sdk/setting_info` (soft.cur_ver); name/serial at `/camera/sdk/device/info`.
+- Found: the camera answers 500 to resolution/bitrate changes while streaming, and takes seconds to report a switch. tune-camera now stops the stream first and waits.
+- Set: NDI on, h264, 1080p30, 15 Mbps (was off, 4K30, 60 Mbps).
+- OBS on DART does not see the NDI feed though DART can reach its ports. The user's NDI config lists fixed addresses (was 192.168.2.91, 192.168.2.58, his show router); added .36, needs an OBS restart to load. Original saved in bb-backup-2026-12-30.
+- On the show router the NDI camera's address must be in that list too.

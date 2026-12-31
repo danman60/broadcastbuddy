@@ -51,7 +51,7 @@ function connect() {
 const kindOf = (value) => value.startsWith('ndi:') ? 'ndi_source' : 'ffmpeg_source'
 
 function sourceSettings(value) {
-  if (value.startsWith('ndi:')) return { ndi_source_name: value.slice(4), ndi_bw_mode: 0 } // 0 = highest quality
+  if (value.startsWith('ndi:')) return { ndi_source_name: value.slice(4), ndi_bw_mode: 0, ndi_behavior: 0 } // highest quality, stay connected while hidden
   const common = { close_when_inactive: false, restart_on_activate: false, hw_decode: true }
   if (/^(rtsp|udp|srt|http):/.test(value)) {
     return { ...common, is_local_file: false, input: value, buffering_mb: 0, reconnect_delay_sec: 2,
