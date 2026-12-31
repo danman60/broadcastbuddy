@@ -63,7 +63,7 @@ Wed evening: network is his router with a phone USB-tethered for internet; DART,
 Poster walk-in still: assets/walkin-poster-1920x1080.png (also in DART MagicShow/assets). NOT in OBS: waits for Daniel's pick (poster misspells Mascia as "Masica"; Christian's choice unconfirmed).
 Daniel 2026-12-30 7:02 PM: "No poster just our person". Walk-in = the Magic Mascia animation; poster still removed from DART.
 
-## Done checklist, Wed Dec 30 7:40 PM (build is NOT done: real hardware untested)
+## Done checklist, Wed Dec 30 7:35 PM (build is NOT done: real hardware untested)
 | # | Result | Evidence / gap |
 |---|---|---|
 | 1-3 | partial | Panel and flip button driven on real OBS (FIRMAMENT 33.0.3, 10 flips) and on DART with stand-ins; not every control re-clicked on DART |
