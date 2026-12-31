@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Builds the SCREEN and REC Cam scenes in an OBS that is already open. Safe to run again.
 //   node scripts/magic-show-setup.cjs --url ws://HOST:PORT --password-file F --animation <path on the OBS machine>
-//        [--cam1 paced|<file|url>|source:Existing source name] [--cam2 ...] [--cam3 ...] [--board DEVICE_ID] [--backup-mic DEVICE_ID]
+//        [--cam1 paced|<file|url>|ndi:NAME (HOST)|source:Existing source name] [--cam2 ...] [--cam3 ...] [--board DEVICE_ID] [--backup-mic DEVICE_ID]
 // Show station: --cam1 paced --cam2 udp://127.0.0.1:29802 --cam3 udp://127.0.0.1:29803
 const fs = require('node:fs')
 const { createHash } = require('node:crypto')
@@ -48,7 +48,10 @@ function connect() {
   })
 }
 
+const kindOf = (value) => value.startsWith('ndi:') ? 'ndi_source' : 'ffmpeg_source'
+
 function sourceSettings(value) {
+  if (value.startsWith('ndi:')) return { ndi_source_name: value.slice(4), ndi_bw_mode: 0 } // 0 = highest quality
   const common = { close_when_inactive: false, restart_on_activate: false, hw_decode: true }
   if (/^(rtsp|udp|srt|http):/.test(value)) {
     return { ...common, is_local_file: false, input: value, buffering_mb: 0, reconnect_delay_sec: 2,
@@ -82,17 +85,31 @@ async function main() {
     const paced = value === 'paced' // BroadcastBuddy's low-delay wired camera source (OBS plugin)
     const inputName = existing ?? (paced ? 'BroadcastBuddy Paced Tail 2' : `Show Cam ${n}`)
     const sceneName = `REC Cam ${n}`
+    // Moving a camera between network stream and NDI needs a new source under the same name.
+    let onScreen = false
+    if (!existing && !paced && (await inputNames()).includes(inputName)
+      && (await request('GetInputSettings', { inputName })).inputKind !== kindOf(value)) {
+      onScreen = Boolean((await items('SCREEN')).find((i) => i.sourceName === inputName)?.sceneItemEnabled)
+      // OBS keeps a deleted source alive while a scene that is not on air still lists it, so unlist it first.
+      for (const scene of [sceneName, 'SCREEN']) {
+        for (const item of (await items(scene)).filter((i) => i.sourceName === inputName)) {
+          await request('RemoveSceneItem', { sceneName: scene, sceneItemId: item.sceneItemId })
+        }
+      }
+      if ((await inputNames()).includes(inputName)) await request('RemoveInput', { inputName })
+      for (let i = 0; i < 20 && (await inputNames()).includes(inputName); i++) await new Promise((r) => setTimeout(r, 100))
+    }
     if (!(await inputNames()).includes(inputName)) {
       if (existing) throw new Error(`OBS has no source named "${existing}"`)
       await request('CreateInput', paced ? { sceneName, inputName, inputKind: 'bb_direct_frame_trial', inputSettings: {} }
-        : { sceneName, inputName, inputKind: 'ffmpeg_source', inputSettings: sourceSettings(value) })
+        : { sceneName, inputName, inputKind: kindOf(value), inputSettings: sourceSettings(value) })
     } else if (!existing && !paced) {
       await request('SetInputSettings', { inputName, inputSettings: sourceSettings(value), overlay: true })
     }
     await request('SetInputMute', { inputName, inputMuted: true })
     for (const scene of [sceneName, 'SCREEN']) {
       let item = (await items(scene)).find((i) => i.sourceName === inputName)
-      if (!item) item = await request('CreateSceneItem', { sceneName: scene, sourceName: inputName, sceneItemEnabled: fresh || scene !== 'SCREEN' })
+      if (!item) item = await request('CreateSceneItem', { sceneName: scene, sourceName: inputName, sceneItemEnabled: fresh || onScreen || scene !== 'SCREEN' })
       await fill(scene, item.sceneItemId)
     }
   }

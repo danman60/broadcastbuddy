@@ -86,3 +86,10 @@ Daniel 2026-12-30 7:02 PM: "No poster just our person". Walk-in = the Magic Masc
 - SPY acted as the tablet over the home LAN: discovery, picture (camera grid, SCREEN hidden), taps on UDP 5001.
 - 5 of 5 taps changed Program (REC Cam 2, 3, 1, 2, 1); SCREEN scene items unchanged. Cast picture shows the red outline move.
 - Not covered: the Fire tablet's app and touch screen, and the venue router. DART saved tablet address restored (192.168.2.120).
+
+## NDI camera, Wed Dec 30 8:25 PM
+- Daniel 8:18 PM: "one will need to be on ndi". Going with camera 2 (side of stage); camera 1 stays USB.
+- DART has DistroAV 6.2.0 with the NDI 6 runtime. `magic-show-setup.cjs --cam2 "ndi:NAME (HOST)"` swaps the source; proven both ways on DART, then set back to RTSP.
+- `tune-camera.cjs --ndi`: the camera sends NDI or RTSP, never both. Without --ndi, --apply turns NDI off.
+- Trade: an NDI camera has no separate file on DART, only the mix and its own card. Address still needed (Find camera 2) for pan/zoom and card start.
+- Collection backup: bb-backup-2026-12-30\Magic_Show-before-ndi.json. No real NDI picture seen yet.

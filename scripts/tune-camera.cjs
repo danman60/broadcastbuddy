@@ -1,18 +1,18 @@
 #!/usr/bin/env node
 // Reads (and with --apply sets) one Tail 2's card and network-stream settings.
-//   node scripts/tune-camera.cjs --url http://CAMERA_HOST[:PORT] [--apply]
-// Target: card 4K30, stream h264 1080p30 at 15 Mbps over RTSP. Above 4K30 the camera forces stream = card.
+//   node scripts/tune-camera.cjs --url http://CAMERA_HOST[:PORT] [--ndi] [--apply]
+// Target: card 4K30, stream h264 1080p30 at 15 Mbps over RTSP, or over NDI with --ndi (one or the other, never both). Above 4K30 the camera forces stream = card.
 const url = process.argv[process.argv.indexOf('--url') + 1]
 const apply = process.argv.includes('--apply')
 if (!process.argv.includes('--url') || !/^https?:\/\//.test(url ?? '')) {
-  console.error('Usage: --url http://CAMERA_HOST[:PORT] [--apply]')
+  console.error('Usage: --url http://CAMERA_HOST[:PORT] [--ndi] [--apply]')
   process.exit(2)
 }
 
 // Card resolution first: the stream can only differ once the card is at 4K30 or below.
 const wanted = [
   ['record/resolution', 'resolution', '3840X2160P30'],
-  ['ndi-rtsp-srt/control', 'control', 'rtsp'],
+  ['ndi-rtsp-srt/control', 'control', process.argv.includes('--ndi') ? 'ndi' : 'rtsp'],
   ['ndi-rtsp-srt/encoder', 'encoder', 'h264'],
   ['ndi-rtsp-srt/resolution', 'resolution', '1920X1080P30'],
   ['ndi-rtsp-srt/bitrate', 'bitrate', 15],
