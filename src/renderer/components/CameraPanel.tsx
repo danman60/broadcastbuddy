@@ -269,6 +269,7 @@ function CameraPanelActive(): React.ReactElement {
 
   // ── Interlock helper: forcing AI off on any manual deflection ──
   const maybeLatchManual = useCallback(() => {
+    if ((useStore.getState().settings?.activeCameraId ?? 1) !== 1) return // only camera 1 tracks
     if (aiEnabledRef.current) {
       aiEnabledRef.current = false
       setAiEnabled(false)

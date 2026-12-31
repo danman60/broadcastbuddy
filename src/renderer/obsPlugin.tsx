@@ -685,12 +685,12 @@ function XboxControllerGuide({ pair }: { pair: boolean }) {
         <dt>LB / RB</dt><dd>Zoom out camera 1 / camera 2.</dd>
         <dt>D-pad</dt><dd>Camera 1 presets: Down 1, Right 2, Left 3, Up 4. Hold for 2 seconds to save.</dd>
         <dt>A / B / X / Y</dt><dd>Camera 2 presets 1–4. Hold for 2 seconds to save.</dd>
-        <dt>Menu / Start</dt><dd>Toggle Auto tracking on the camera picked under Control.</dd>
+        <dt>Menu / Start</dt><dd>Toggle Auto tracking on camera 1. Camera 2 never tracks.</dd>
         <dt>View / Back</dt><dd>Stage screen: animation or live camera.</dd>
       </dl> : <dl>
         <dt>Left stick</dt><dd>Pan and tilt. Invert Y reverses tilt.</dd>
         <dt>Right stick</dt><dd>Pan left or right. Push up to zoom in and down to zoom out.</dd>
-        <dt>Menu / Start</dt><dd>Toggle Auto tracking.</dd>
+        <dt>Menu / Start</dt><dd>Toggle Auto tracking on camera 1.</dd>
         <dt>LB / RB</dt><dd>Step Auto Zoom tighter or wider.</dd>
         <dt>Presets</dt><dd>Tap A, B, X or Y to recall presets 1–4. Hold for 2 seconds to save the current framing.</dd>
         <dt>D-pad Left / Up / Right</dt><dd>Control camera 1, 2 or 3.</dd>

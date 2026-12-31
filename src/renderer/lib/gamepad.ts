@@ -492,8 +492,8 @@ export class GamepadController {
     }
 
     // ── Global UI latch: any deflection drives the panel's manual-latch indicator. ──
-    // It switches Auto off on the panel's camera, so with two in hand only that camera's stick may do it.
-    const latches = pair ? (this.target === 1 && moving1) || (this.target === 2 && moving2) : moving1 || moving2
+    // Only camera 1 tracks, so only camera 1's stick switches Auto off.
+    const latches = first === 1 && moving1
     if (latches && this.aiEnabled) {
       this.aiEnabled = false
       void window.api.cameraSetAiEnable({ on: false })

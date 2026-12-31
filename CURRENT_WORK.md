@@ -1,6 +1,6 @@
 # Current Work - BroadcastBuddy
 
-## 2026-12-31 — SHOW DAY (updated 12:25 PM ET)
+## 2026-12-31 — SHOW DAY (updated 4:32 PM ET)
 
 From 5:00 PM load-in DART is off limits unless Daniel says otherwise. Closing OBS on DART needs his yes.
 
@@ -14,6 +14,12 @@ From 5:00 PM load-in DART is off limits unless Daniel says otherwise. Closing OB
 - Cameras are off and charging (his words, 11:54 AM). When they are back: both pictures, controller, a short recording with the new stage screen, stage-screen delay through NDI.
 - Untested: TV on HDMI, board sound box, Christian's camera. "Tail 2_31cefc": no SD card, firmware 7.2.13.1.
 - DART was back on home Wi-Fi at 12:20 PM; at the venue it must join `Stre@mStageAX115G`.
+- DART lid, from its own log (4:11 PM): on battery it sleeps, then hibernates after 1 hour. Plugged in, closing the lid does nothing, so it stays awake. DART last answered 4:12 PM; button build still not loaded.
+- CompPortal-37 (4:31 PM): an Astra lane tests the PTZ photo flow for Dance Attack Jan 6 in `/mnt/build/bb-ptz-e2e`, branch `astra/ptz-photo-20261231`, local only. This window reviews its changes.
+- Tablet forgotten (his message, 5:22 PM). Replacement: View > Open Multiview > New window in OBS 33.0.3; clicks switch cameras 4/4 on the spare OBS. Docked version `/mnt/firmament/bb-magic-show-qa/mv.html` (Custom Browser Dock, `?port=&pw=`): clicks 5/5 while recording, 0 skipped frames, about 10 pictures a second; video sources look darker in it than the real picture (57,133,83 shows as 27,71,42; cause not found). Not on DART: no internet at the venue.
+- 6:03 PM, his ask: control swapped on DART through the panel's own save. Left stick / camera 1 = 192.168.2.56 "Tail 2_31cefc", right stick / camera 2 = 192.168.2.91 "Tail 2_new". Pictures in OBS NOT swapped: Show Cam 1 is still "Tail 2_new".
+- Track button: the camera only accepts person tracking with a person in the picture. "Tail 2_new" (camera 2) points down at the card table, so it refused; the stage camera (camera 1) accepted and held it 8 s at 6:09 PM. The button went to the camera under Control, which was the table camera.
+- His rule, 6:09 PM: "auto track needs to never touch cam 2". Build 0BD9FC51 (`C:\Users\User\app8.asar`, `go8.ps1`) makes every tracking control act on camera 1 only and includes the button fix. NOT LOADED: needs OBS closed for about 20 s and his yes. Until then keep Control on 1.
 - After the show: `scripts/magic-show-setup.cjs` still builds SCREEN with camera items; it now refuses to run over his NDI layout.
 
 ## 2026-12-30 — Magic show Dec 31 (Sanderson, set 9:15 PM ET)
@@ -749,3 +755,43 @@ PASSING — app tsc + electron-vite + deck rollup all green at 9ca5b85.
 - DONE: Nothing new has gone onto DART since my last message. The recording change is built and copied there.
 - IN PROGRESS: Nothing is running.
 - NEEDS YOU: 1. Reply "yes" to close and reopen OBS, about 20 seconds. 2. Turn both cameras off and on again.
+
+## Arrival brief — 2026-12-31 12:22 ET — BroadcastBuddy-2
+- DONE: The on-site sheet is updated for your new setup and is in Shots. Today's code is saved, and the fired BroadcastBuddy-1 window is closed.
+- IN PROGRESS: Nothing is running. The button fix is on DART, waiting to be loaded.
+- NEEDS YOU: 1. Reply "yes" to close and reopen OBS, about 20 seconds. 2. Tell me when the cameras are charged and back on.
+
+## Arrival brief — 2026-12-31 13:13 ET — BroadcastBuddy-2
+- DONE: Nothing changed on DART since 12:22. I tried to read its lid setting, but it went offline first.
+- IN PROGRESS: Nothing is running.
+- NEEDS YOU: 1. Open DART's lid for a minute so I can check the sleep log. 2. Reply "yes" and I'll load the button fix in that same minute.
+
+## Arrival brief — 2026-12-31 13:35 ET — BroadcastBuddy-2
+- DONE: Nothing new on DART. It's been offline since about 1:11 PM, checked again at 1:35.
+- IN PROGRESS: I'm watching for DART until 4:55 PM. When it comes online I'll read its lid setting and sleep log, and change nothing.
+- NEEDS YOU: 1. "Yes" to load the button fix, before 4:05 PM. 2. DART opened on home Wi-Fi for about two minutes.
+
+## Arrival brief — 2026-12-31 14:34 ET — BroadcastBuddy-2
+- DONE: I found why I missed DART at 2:10 PM, and replaced the watcher.
+- IN PROGRESS: The new watcher tries DART every few seconds until 4:55 PM. It only reads the sleep log.
+- NEEDS YOU: 1. "Yes" to load the button fix. 2. DART open on home Wi-Fi for about two minutes before 4:05 PM.
+
+## Arrival brief — 2026-12-31 16:31 ET — BroadcastBuddy-2
+- DONE: I read DART's sleep log at 4:11 PM. It sleeps when you close the lid on battery. I also warned the photo-test session about a missing camera library.
+- IN PROGRESS: CompPortal-37 is running the photo-flow test in a separate copy.
+- NEEDS YOU: nothing before the show.
+
+## Arrival brief — 2026-12-31 17:30 ET — BroadcastBuddy-2
+- DONE: OBS's own multiview works for this, and the steps are below. I also built a version that sits inside the OBS window.
+- IN PROGRESS: Nothing is running. The version inside OBS isn't on DART.
+- NEEDS YOU: 1. Open the multiview with the steps below. 2. Say "dock it" if you want it inside the OBS window.
+
+## Arrival brief — 2026-12-31 17:38 ET — BroadcastBuddy-2
+- DONE: I found both places where the cameras are assigned. You can swap them on DART without internet or restarting OBS.
+- IN PROGRESS: Nothing is running. I can't reach DART from here.
+- NEEDS YOU: Do the two swaps below, then test both sticks.
+
+## Arrival brief — 2026-12-31 17:58 ET — BroadcastBuddy-2
+- DONE: I confirmed the exposure controls are already in the BroadcastBuddy panel in OBS, in the version DART is running. They don't need the OBSBOT software.
+- IN PROGRESS: Nothing is running. DART is back online from here, and I haven't touched it.
+- NEEDS YOU: Try the steps below, or say "go" and I'll check the camera on DART myself.

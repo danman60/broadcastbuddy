@@ -290,7 +290,7 @@ async function readWriteTrackingZoom(url: string, next?: TrackingZoom): Promise<
 let zoomQueue: Promise<TrackingZoom | null> = Promise.resolve(null)
 
 export function cameraTrackingZoom(next?: TrackingZoom | -1 | 1): Promise<TrackingZoom | null> {
-  const url = selectedCameraSdkUrl('ai/human/zoomtype')
+  const url = selectedCameraSdkUrl('ai/human/zoomtype', TRACKING_CAMERA)
   if (!url) return Promise.reject(new Error('Connect the Tail 2 to adjust Auto Zoom.'))
   const operation = zoomQueue.then(async () => {
     if (typeof next !== 'number') return readWriteTrackingZoom(url, next)
@@ -316,10 +316,13 @@ let trackingQueue: Promise<void> = Promise.resolve()
 let trackingEndpointGeneration = 0
 settings.onCameraEndpointChange(() => { trackingEndpointGeneration++ })
 
+// Owner 2026-12-31: "auto track needs to never touch cam 2". Tracking ignores the Control choice.
+const TRACKING_CAMERA: CameraId = 1
+
 function queueTracking<T>(path: string, readOnly: boolean, target: 'dock' | CameraId,
   command: (url: string, checkEndpoint: () => void) => Promise<T>): Promise<T | null> {
   const configured = settings.getAll()
-  const host = target === 'dock' ? resolveCameraHost(configured) ?? DEFAULT_CAMERA_HOST : resolveCameraHostFor(target, configured)
+  const host = target === 'dock' ? resolveCameraHostFor(TRACKING_CAMERA, configured) ?? DEFAULT_CAMERA_HOST : resolveCameraHostFor(target, configured)
   if (!host || !/^[a-z0-9][a-z0-9.-]{0,252}$/i.test(host)) return Promise.resolve(null)
   const port = resolvePortForHost(host, configured)
   const url = `http://${host}:${port}/camera/sdk/${path}`
@@ -367,8 +370,7 @@ export function cameraTrackingMode(action?: TrackingMode | boolean | 'toggle'): 
       if (verified !== next) throw new Error(error)
       remember(verified)
     }
-    // Routine auto-framing is camera 1's; tracking on another camera must not switch it on or off.
-    if (getActiveCameraId() === 1) settings.set('cameraAutoMode', next !== 'none')
+    settings.set('cameraAutoMode', next !== 'none')
     return next
   })
 }
@@ -1335,7 +1337,7 @@ export function deleteCameraPreset(id: number): void {
 }
 
 function writePanelTracking(path: 'ai/workmode' | 'ai/trackspeed', body: object,
-  target: CameraId = resolveCameraHostFor(getActiveCameraId()) ? getActiveCameraId() : 1): void {
+  target: CameraId = TRACKING_CAMERA): void {
   void queueTracking(path, false, target, (url) => writeTrackingSetting(url, body, 'The Tail 2 rejected the tracking setting.'))
     .catch((error) => logger.warn('Camera tracking change failed:', error))
 }
@@ -1412,6 +1414,7 @@ export function setCameraAiEnable(on: boolean): void {
  *  stick disables THAT camera's AI (not just the active one), so a manual drive
  *  on camera 2 isn't fought by its tracker. */
 export function setCameraAiEnableFor(id: CameraId, on: boolean): void {
+  if (on && id !== TRACKING_CAMERA) return
   writePanelTracking('ai/workmode', { mode: on ? 'humanTrackingSingleMode' : 'none' }, id)
 }
 
