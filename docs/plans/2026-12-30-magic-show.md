@@ -105,3 +105,6 @@ Daniel 2026-12-30 7:02 PM: "No poster just our person". Walk-in = the Magic Masc
 - Daniel 8:35 PM: "NEED LATEST VERSIOn of firmware, NDI setup and tested on both". Firmware needs an SD card in the camera (OBSBOT's guide) and its app; scripted download is refused. Second camera not on the network yet.
 - Old files: copy resumed at 151 of 202 GB. Daniel 8:33 PM, via assistant-3 and checked in that session's log: "yes you can delete from dart once verified". Rule: SHA-256 per file on both machines, play the largest, delete by name only.
 - Audio-to-camera sync: exists as our own OBS plugin v0.2.0 (Nov 28-29) in ~/scratch/obs-sync/astra, not in BroadcastBuddy. Built for OBS 32.0.4, never run on real cameras. Plan: try it on DART once both cameras and the sound box are in.
+- 8:48 PM: "Camera & Audio Sync" plugin 0.2.0 installed on DART after Daniel's yes (C:\ProgramData\obs-studio\plugins\obs-camera-sync; delete that folder with OBS closed to remove it). OBS 33.0.3 log: "[obs-camera-sync] 0.2.0 loaded". Not run yet. Settings backup: bb-backup-2026-12-30\obs-studio-before-sync-plugin.
+- NDI camera 2 came back by itself after the OBS restart. Panel shows Screen/Record 1 and 2.
+- Second camera: no hotspot or address visible; the REST API has no Wi-Fi join. USB to DART (192.168.88.10, added to the NDI list) needs no Wi-Fi.
