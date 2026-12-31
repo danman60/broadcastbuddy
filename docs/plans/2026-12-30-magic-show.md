@@ -121,3 +121,9 @@ Daniel 2026-12-30 7:02 PM: "No poster just our person". Walk-in = the Magic Masc
 - PASS screen: D-pad Down put camera 2 then camera 1 behind the animation; View flipped animation off and on. Screen, selection and Program were restored.
 - The physical Xbox controller is paired to DART but was off. No tablet connected to DART on either network.
 - DART's Wi-Fi list can be stale: the show router was "not available" at 9:40 PM until Wi-Fi was dropped and rescanned.
+
+## Flip while recording, real camera on DART (Wed 10:28 PM ET)
+
+- One recording, View pressed 4 times (background → live → background → live → background). 19.5 s, 1920x1080, 30 fps, 0 skipped frames.
+- PASS: 0 of 585 recorded frames look like the background; no freeze over 0.4 s, no black. Screen restored. Picture sent to Shots.
+- Still never tested: an HDMI display on DART, board sound, the real tablet, the physical controller, a long recording with both cameras.
