@@ -2,11 +2,13 @@
 
 ## 2026-12-30 — Magic show Dec 31 (Sanderson, set 9:15 PM ET)
 
-Stage screen / clean recording, three Tail 2 cameras, pad and F2 built and proven on FIRMAMENT OBS with stand-ins.
-DART installed and set up 2026-12-30 (backup `C:\\Users\\User\\bb-backup-2026-12-30`). Next: real cameras, tablet tap, HDMI display
-order, board audio, sheet update (`docs/2026-12-31-onsite-sheet.html`). Plan: `docs/plans/2026-12-30-magic-show.md`. Open: delete DART's Dec 13 4K originals
-(188 GB) needs Daniel's OK; 119 GB free on 2026-12-30.
-- Wed 6:00 PM: tablet path checked from the LAN; added DART firewall rule (TCP 19081/8766, LocalSubnet); tap + picture unverified until DART is unlocked and the tablet connects.
+Stage screen, clean recording, pad and F2 are built and set up on DART (backup `C:\\Users\\User\\bb-backup-2026-12-30`). Plan and every proof: `docs/plans/2026-12-30-magic-show.md`. Sheet: `docs/2026-12-31-onsite-sheet.html`.
+
+- Wed 9:16 PM: both Tail 2s live over NDI in DART's OBS on the show router `Stre@mStageAX115g2` (5 GHz, no internet): camera 1 = "Tail 2_new" 192.168.2.91, camera 2 = "Tail 2_31cefc" 192.168.2.56. 1080p, 30 fps, 0 skipped in 11 s. Camera 1's card started and stopped with OBS.
+- DART is on home Wi-Fi, so OBS there has no camera picture until it joins the show router. That router needs internet or remote access to DART is lost.
+- Camera & Audio Sync plugin 0.2.0 is installed on DART; never run on real cameras.
+- Open: SD card, then firmware 7.2.14.1 for "Tail 2_31cefc" (on 7.2.13.1). Untested: real tablet, HDMI stage screen, board sound box, controller on real cameras, sync run, long recording, Christian's camera.
+- Dec 13 originals (201.8 GB) are copying to `/mnt/sata/bulk/BroadcastBuddy/2026-12-13-dart-originals`. Daniel approved deleting them from DART once every SHA-256 matches; by name only, before 5:00 PM Thursday.
 
 ## 2026-12-15 — 7 Attitudes festive logo
 
@@ -670,3 +672,33 @@ PASSING — app tsc + electron-vite + deck rollup all green at 9ca5b85.
 - DONE: Installed on DART with sound on two tracks, sheet in Shots, plus a tool that lowers cameras 2 and 3's network stream (tested on a stand-in, not a real camera).
 - IN PROGRESS: Dec 13 copy, 30 of 202 GB at 4:36 PM, finishing about 11:30 PM. Watching DART for unlock or plug-ins.
 - NEEDS YOU: 1. Unlock DART, powered, lid open. 2. Plug in HDMI TV, cameras, sound box; tablet nearby. 3. Delete Dec 13 files, yes/no. 4. Sound box name; USB-Ethernet adapter?
+
+## Arrival brief — 2026-12-30 18:03 ET — BroadcastBuddy-1
+- DONE: Since 4:36, checked the tablet's network path, opened two ports DART's firewall was blocking, and added tablet steps to your on-site sheet (in Shots).
+- IN PROGRESS: Dec 13 copy, 71 of 202 GB at 6:02 PM, finishing about 10:35 PM. Watching DART for unlock or plug-ins.
+- NEEDS YOU: 1. Unlock DART, powered, lid open. 2. Plug in HDMI TV, cameras, sound box; tablet nearby. 3. Delete Dec 13 files, yes/no. 4. Sound box name; USB-Ethernet adapter?
+
+## Arrival brief — 2026-12-30 18:10 ET — BroadcastBuddy-1
+- DONE: Rewrote the on-site sheet for your all-Wi-Fi setup and added a missing step, Find camera 2. New copy is in Shots.
+- IN PROGRESS: Dec 13 copy, 75 of 202 GB at 6:10 PM, finishing about 10:40 PM. Watching DART for unlock or plug-ins.
+- NEEDS YOU: 1. Unlock DART, powered, lid open. 2. Plug in HDMI TV, cameras, sound box; tablet nearby. 3. Delete Dec 13 files, yes/no. 4. Sound box name?
+
+## Arrival brief — 2026-12-30 18:53 ET — BroadcastBuddy-1
+- DONE: Made the 1920x1080 walk-in still from Jeff's poster, sent it to Shots, and saved a copy on DART. It is not in OBS.
+- IN PROGRESS: Dec 13 copy, 98 of 202 GB at 6:53 PM, finishing about 10:10 PM. Watching DART for unlock or plug-ins.
+- NEEDS YOU: 1. Poster on screen, yes/no? 2. Unlock DART, lid open. 3. Plug in TV, cameras, sound box, tablet. 4. Delete Dec 13 files? 5. Sound box name?
+
+## Arrival brief — 2026-12-30 19:36 ET — BroadcastBuddy-1
+- DONE: Fixed a wrong disk note on your sheet (new copy in Shots) and recorded the done checklist. The build is not done: real hardware is untested.
+- IN PROGRESS: Old-file copy, 122 of 202 GB at 7:36 PM, finishing about 10 PM. Watching DART for unlock or plug-ins.
+- NEEDS YOU: 1. Unlock DART, lid open. 2. Tonight: router, cameras, TV, sound box, tablet. 3. Delete old files, yes/no, by noon Thursday. 4. Sound box name?
+
+## Arrival brief — 2026-12-30 20:05 ET — BroadcastBuddy-1
+- DONE: Tap-to-switch passed from the network (5 of 5). Checked DART for your cameras just now: neither is on USB or its Wi-Fi yet.
+- IN PROGRESS: Old-file copy, 138 of 202 GB at 8:04 PM, done about 10:05 PM. Watching DART for the cameras.
+- NEEDS YOU: 1. Camera steps below. 2. Delete old files, yes/no. 3. TV and sound box. 4. Sound box name?
+
+## Arrival brief — 2026-12-30 20:23 ET — BroadcastBuddy-1
+- DONE: DART can now take an NDI camera. I tested switching camera 2 to NDI and back in its OBS.
+- IN PROGRESS: Old-file copy, 147 of 202 GB at 8:23 PM, done about 10:10 PM. Watching for your cameras; none on DART's network yet.
+- NEEDS YOU: 1. Update the new camera and join both to Wi-Fi. 2. Delete the old files, yes/no? 3. TV and sound box. 4. Sound box name?
