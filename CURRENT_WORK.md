@@ -1,5 +1,26 @@
 # Current Work - BroadcastBuddy
 
+## 2026-12-31 — THE TABLE CAMERA FROZE IN FRONT OF THE AUDIENCE (written 11:20 PM ET)
+
+His words, 11:17 PM: "So that was a disaster table cam froze in front of everyone ruining the show", then "Cam only froze when performer was near, wireless mic interference?"
+
+Measured at the venue, camera 2 (table, 192.168.2.91). Stage camera, same router: 2-5 ms and no freeze in every read.
+
+| ET | Live | Camera 2 ping | Camera 2 picture |
+|---|---|---|---|
+| 9:35 PM | TABLE | 100-337 ms, 8-25% lost | frozen 5.0 s |
+| 9:36-9:41 PM | STAGE | 2-3 ms, 0 lost | smooth |
+| 9:48:23 PM | STAGE | 138 ms | 0.38 s gap |
+| 9:48:49 PM (stream cut 6 to 3 Mbps) | STAGE | 5 ms | smooth |
+| 10:04 PM, performer at the table in the picture | STAGE | 194 ms, 1 of 6 lost | 0.35 s gap |
+
+- No read after 10:04 PM: nobody was watching the link when it froze.
+- Mine: first link read at the venue was 9:35 PM, after he reported it. Never tested with a person standing at the table. Cleared TABLE for live use at 9:39, 9:48 and 10:04 PM; at 10:04 the link was bad when I said it.
+- Cause NOT proven. Fits "performer near": his body between camera and router, or his mic pack. DART is on 5 GHz channel 60 at 99%; camera 2 does not report its band or signal.
+- Test that separates them: (a) mic off, a person stands where he stood; (b) mic on beside camera 2, nobody there.
+- Next show: camera 2 on a network cable to the router, and a 10 minute link test with a person at the table before doors.
+- Still to do when DART is back: confirm the table card kept recording to the end; list every freeze in the OBS recording; check each against the stage card for where the performer stood; the card's 4K shot replaces the frozen parts in the edit.
+
 ## 2026-12-31 — SHOW DAY (updated 4:32 PM ET)
 
 From 5:00 PM load-in DART is off limits unless Daniel says otherwise. Closing OBS on DART needs his yes.
@@ -836,3 +857,13 @@ PASSING — app tsc + electron-vite + deck rollup all green at 9ca5b85.
 - DONE: EXP + and EXP - now move a full stop per press on both cameras. Stage gets visibly brighter and darker.
 - IN PROGRESS: Nothing is running. DART is online, and nothing is recording (8:42 PM).
 - NEEDS YOU: 1. Reply "brighten table" if the cards look too dark. 2. Reply "tracks" to record the Backup mic.
+
+## Arrival brief — 2026-12-31 21:36 ET — BroadcastBuddy-2
+- DONE: Camera 2's picture is smooth again (9:36 PM). I checked it without changing anything on the camera.
+- IN PROGRESS: OBS and both camera cards are still recording, with no skipped frames.
+- NEEDS YOU: Before you cut to TABLE, glance at its picture. If it's frozen, stay on STAGE.
+
+## Arrival brief — 2026-12-31 22:04 ET — BroadcastBuddy-2
+- DONE: I checked both cameras at 10:04 PM without changing anything. Neither picture shows fire or smoke, and both cameras are a normal 37 to 39 °C.
+- IN PROGRESS: OBS and both 4K cards are still recording. The table card has 69 minutes left and stage has 73.
+- NEEDS YOU: If you really mean something is burning, tell venue staff now and unplug it. Otherwise, tell me what you're seeing.
