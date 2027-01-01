@@ -32,7 +32,11 @@ From 5:00 PM load-in DART is off limits unless Daniel says otherwise. Closing OB
   - Wanted: a clear way to call presets on either camera, and exposure on both cameras live, while the pad drives both. Ask him before changing any pad button.
   - Presets on the cameras at 6:04 PM: the stage camera (.56) had none of 1-4 saved (only id 199); the table camera (.91) had 1-5 and 10 saved, age unknown.
   - Six Stream Deck keys built, NOT on DART: exposure up, exposure down and focus for each camera. Files in `/mnt/sata/bulk/BroadcastBuddy/2026-12-31-magic-show/camkeys/` (copy to `C:\\Users\\User\\camkeys`, then `deck2.cjs`, then `sdstart.ps1`; restarts the Stream Deck app, not OBS). Passed on simulated cameras on SPY and FIRMAMENT; never run on a real camera or a real key. Waiting for his "add them".
-- DART offline since about 6:47 PM (he took the phone). The 9:10 PM timer is still on it; the watcher deletes it when DART answers.
+- 9:10 PM timer deleted 8:21 PM. Stream Deck keys loaded 8:26 PM and pressed by him.
+- **MUST GO INTO THE NEXT BROADCASTBUDDY VERSION (his words, 8:57 PM: "If you do that. Patchwork make sure it's built into the next version of broadcast buddy").** Running tonight as a patch on DART: task `BB pad helper` -> `C:\Users\User\camkeys\pad.ps1` + `cam.cjs`, copies in `/mnt/sata/bulk/BroadcastBuddy/2026-12-31-magic-show/camkeys/`. Remove the task when the version with these ships.
+  1. Stick click = focus again: left = camera 1, right = camera 2 (AF mode afs, then afc, then re-send the focus point). Proven on the real stage camera: blurred on purpose 14.8 -> 11.8, back to 15.5 within 0.7 s.
+  2. Presets move as fast as the camera can, never at the manual stick speed (his words, 8:57 PM). Measured on the table camera, preset 1 <-> 2: 14+ s on the camera's own recall, trackspeed makes no difference; recall then `PUT /ptz/zoom {ratio, speed:10}` 120 ms later = 8 s to overhead, 10-11 s to the 12x shot. Zoom first is slower. In code: `RestCamera.triggerPreset` should send the preset's own ratio at speed 10. Look for a faster pan (OSC `SetGimMotorDegree`, tilt limit 62).
+  3. Exposure for both cameras from keys/pad: EV one full stop per press; on the black table EV does nothing (auto exposure at its limit), so the table keys use `style/brightness` +-6.
 
 ## 2026-12-30 — Magic show Dec 31 (Sanderson, set 9:15 PM ET)
 
@@ -817,3 +821,18 @@ PASSING — app tsc + electron-vite + deck rollup all green at 9ca5b85.
 - DONE: Timer not cancelled yet. DART went offline before I could remove it (6:47 PM).
 - IN PROGRESS: A watcher removes the timer as soon as DART is back online, then reads both Tail batteries again.
 - NEEDS YOU: 1. Get DART back online with your phone before 9:10 PM.
+
+## Arrival brief — 2026-12-31 19:15 ET — BroadcastBuddy-2
+- DONE: Six Stream Deck keys for exposure and focus on both cameras are built and tested on simulated cameras only. They aren't on DART yet.
+- IN PROGRESS: DART has been offline since about 6:47 PM. When it reconnects, a watcher removes the 9:10 PM recording timer and rereads both Tail batteries.
+- NEEDS YOU: 1. Get DART online before 9:10 PM. 2. Reply "add them" for the Stream Deck keys.
+
+## Arrival brief — 2026-12-31 20:17 ET — BroadcastBuddy-2
+- DONE: The MEMORIES animation is in your Telegram DM, and the exposure and focus keys are ready to load.
+- IN PROGRESS: I can't see DART yet (8:17 PM). The watcher retries every few seconds and removes the 9:10 PM timer when DART connects.
+- NEEDS YOU: 1. Check that DART has internet. 2. Reply "add them" if you want the exposure and focus keys.
+
+## Arrival brief — 2026-12-31 20:43 ET — BroadcastBuddy-2
+- DONE: EXP + and EXP - now move a full stop per press on both cameras. Stage gets visibly brighter and darker.
+- IN PROGRESS: Nothing is running. DART is online, and nothing is recording (8:42 PM).
+- NEEDS YOU: 1. Reply "brighten table" if the cards look too dark. 2. Reply "tracks" to record the Backup mic.
