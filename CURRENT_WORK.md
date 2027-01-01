@@ -30,6 +30,9 @@ From 5:00 PM load-in DART is off limits unless Daniel says otherwise. Closing OB
   - Presets today, from the code: with the pad on 1 + 2, D-pad = camera 1 (Down 1, Right 2, Left 3, Up 4), A/B/X/Y = camera 2 (1-4). Tap recalls, a 2 s hold OVERWRITES. Only the panel's controller guide says so. The panel's own preset buttons act on the Control camera only, so pad and panel disagree about which camera is in hand.
   - Exposure today: nothing on the pad. The panel's EV slider and Image act on the Control camera only, one at a time.
   - Wanted: a clear way to call presets on either camera, and exposure on both cameras live, while the pad drives both. Ask him before changing any pad button.
+  - Presets on the cameras at 6:04 PM: the stage camera (.56) had none of 1-4 saved (only id 199); the table camera (.91) had 1-5 and 10 saved, age unknown.
+  - Six Stream Deck keys built, NOT on DART: exposure up, exposure down and focus for each camera. Files in `/mnt/sata/bulk/BroadcastBuddy/2026-12-31-magic-show/camkeys/` (copy to `C:\\Users\\User\\camkeys`, then `deck2.cjs`, then `sdstart.ps1`; restarts the Stream Deck app, not OBS). Passed on simulated cameras on SPY and FIRMAMENT; never run on a real camera or a real key. Waiting for his "add them".
+- DART offline since about 6:47 PM (he took the phone). The 9:10 PM timer is still on it; the watcher deletes it when DART answers.
 
 ## 2026-12-30 — Magic show Dec 31 (Sanderson, set 9:15 PM ET)
 
